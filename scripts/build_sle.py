@@ -49,7 +49,12 @@ def key(name):
     if "new haven" in n and "state" not in n: return "NHV"
     return None
 
-stops = {s["stop_id"]: (s["stop_id"] if s["stop_id"] in ("NLC", "OSB", "NHV") else key(s.get("stop_name", ""))) for s in rd("stops.txt")}
+def skey(s):
+    sid = s["stop_id"]
+    if sid in ("NLC", "OSB", "NHV"): return sid
+    if len(sid) == 3 and sid.isalpha(): return None  # other Amtrak station codes (e.g. STS = State Street)
+    return key(s.get("stop_name", ""))
+stops = {s["stop_id"]: skey(s) for s in rd("stops.txt")}
 log("keyed stops:", {k: v for k, v in stops.items() if v})
 agencies = rd("agency.txt")
 log("agencies:", [(a.get("agency_id"), a.get("agency_name")) for a in agencies])
