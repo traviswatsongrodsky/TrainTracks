@@ -22,6 +22,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 .ch{flex:none;position:relative;width:var(--w);height:calc(var(--w)*1.42);border-radius:calc(var(--w)*.14);background:linear-gradient(#24282e 0 50%,#1c1f24 50%);display:grid;place-items:center;font-size:calc(var(--w)*1.02);font-weight:700;font-stretch:80%;line-height:1;color:var(--ink);box-shadow:inset 0 -1px 0 #0008,0 1px 0 #ffffff0d}
 .ch::after{content:"";position:absolute;left:0;right:0;top:calc(50% - 1px);height:2px;background:#0a0b0c}
 .ch.go{animation:flip .38s ease-out}
+.ch.fast{animation:flip .07s linear}
 @keyframes flip{0%{transform:perspective(200px) rotateX(85deg);filter:brightness(1.8)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -165,7 +166,26 @@ function tiles(el,str,n,right){
   while(el.children.length>n)el.lastChild.remove();
   [...str].forEach((c,i)=>{const s=el.children[i],v=c===' '?'\u00a0':c;if(s.textContent!==v){s.textContent=v;s.classList.remove('go');void s.offsetWidth;s.classList.add('go')}});
 }
-tiles($('t1'),"GRACE'S");tiles($('t2'),'TRAINTRACKS');
+// title: each tile spins through letters, then lands, left to right
+function spinTitle(){
+  const words=[[$('t1'),"GRACE'S"],[$('t2'),'TRAINTRACKS']];
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const CH='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let k=0;
+  for(const [el,word] of words){
+    tiles(el,' '.repeat(word.length));
+    [...word].forEach((c,i)=>{
+      const s=el.children[i];
+      if(still){s.textContent=c;return}
+      const start=k++*85,flips=8+Math.floor(Math.random()*6);
+      for(let f=0;f<=flips;f++)setTimeout(()=>{
+        s.textContent=f<flips?CH[Math.floor(Math.random()*CH.length)]:(c===' '?'\u00a0':c);
+        s.classList.remove('go','fast');void s.offsetWidth;s.classList.add(f<flips?'fast':'go');
+      },start+f*70);
+    });
+  }
+}
+spinTitle();
 
 let home={lat:41.3543,lon:-72.0932};
 try{const h=JSON.parse(localStorage.getItem('necHome'));if(h&&h.lat)home=h}catch(e){}
