@@ -143,7 +143,7 @@ const ST={
  NYP:[40.7506,-73.9935,0,'New York'],NRO:[40.9115,-73.7838,16.5,'New Rochelle'],STM:[41.0469,-73.5419,33.1,'Stamford'],
  BRP:[41.1789,-73.1872,55.9,'Bridgeport'],NHV:[41.2977,-72.9265,72.3,'New Haven'],
  OSB:[41.3005,-72.3763,105.9,'Old Saybrook'],NLC:[41.3543,-72.0932,122.8,'New London'],MYS:[41.3507,-71.9631,131.7,'Mystic'],
- WLY:[41.3810,-71.8317,140.4,'Westerly'],KIN:[41.4844,-71.5258,157.6,'Kingston'],PVD:[41.8296,-71.4135,185.1,'Providence'],
+ WLY:[41.3810,-71.8317,140.4,'Westerly'],KIN:[41.4844,-71.5524,157.6,'Kingston'],PVD:[41.8296,-71.4135,185.1,'Providence'],
  RTE:[42.2104,-71.1475,215.6,'Route 128'],BBY:[42.3473,-71.0754,228.3,'Back Bay'],BOS:[42.3519,-71.0552,229.4,'Boston']};
 const LINE=Object.values(ST).sort((a,b)=>a[2]-b[2]);
 const DIAG=['NHV','OSB','NLC','MYS','WLY','KIN','PVD'];
@@ -204,6 +204,9 @@ function project(lat,lon){
 }
 let HP=project(home.lat,home.lon);
 
+let SH=null,HS;const SC={};
+function sOf(code){if(!SH||!ST[code])return null;if(!(code in SC))SC[code]=shProject(ST[code][0],ST[code][1]).s;return SC[code]}
+function houseS(){if(!SH)return null;if(HS===undefined){const q=shProject(home.lat,home.lon);HS=q.d<3?q.s:null}return HS}
 function dirOf(tr){
   const s=(tr.stations||[]).filter(x=>ST[x.code]);
   if(s.length<2)return 0;
@@ -218,7 +221,9 @@ function passFor(tr){
     if((H-ma)*(H-mb)>0)continue;
     const ta=first(ms(a.dep),ms(a.arr),ms(a.schDep),ms(a.schArr)),tb=first(ms(b.arr),ms(b.dep),ms(b.schArr),ms(b.schDep));
     if(!(tb>ta))return null;
-    const f=(H-ma)/(mb-ma);
+    let f=(H-ma)/(mb-ma);
+    const sa_=sOf(a.code),sb_=sOf(b.code),sh_=houseS();
+    if(sa_!=null&&sb_!=null&&sh_!=null&&sb_!==sa_){const g=(sh_-sa_)/(sb_-sa_);if(g>=0&&g<=1)f=g} // true along-track fraction
     let eta=ta+f*(tb-ta),dist=null;
     const sa=first(ms(a.schDep),ms(a.schArr)),sb=first(ms(b.schArr),ms(b.schDep));
     const sch=Number.isFinite(sa)&&Number.isFinite(sb)?sa+f*(sb-sa):NaN;
@@ -229,7 +234,8 @@ function passFor(tr){
         const mph=Math.abs(mb-ma)/((tb-ta)/3.6e6);
         const at=first(ms(tr.lastValTS),Date.now());
         dist=(H-p.mp)*dir;
-        eta=at+dist/mph*3.6e6;
+        if(SH&&sh_!=null&&sa_!=null&&sb_!=null){const q=shProject(+tr.lat,+tr.lon);if(q.d<2){dist=(sh_-q.s)*dir/1.609344;eta=at+dist/(Math.abs(sb_-sa_)/1.609344/((tb-ta)/3.6e6))*3.6e6}else eta=at+dist/mph*3.6e6}
+        else eta=at+dist/mph*3.6e6;
       }
     }
     return {tr,eta,sch,dir,a,b,between,dist,ma};
@@ -251,7 +257,7 @@ function setHome(lat,lon,note){
   home={lat:+lat.toFixed(6),lon:+lon.toFixed(6)};
   try{localStorage.setItem('necHome',JSON.stringify(home))}catch(_){}
   homeM.setLatLng([home.lat,home.lon]);map.setView([home.lat,home.lon],Math.max(map.getZoom(),13));
-  HP=project(home.lat,home.lon);compute();buildDiag();render();
+  HP=project(home.lat,home.lon);HS=undefined;compute();buildDiag();render();
   $('status').textContent=`House set${note?' ('+note+')':''}`;
 }
 map.on('click',e=>{if(!picking)return;picking=false;$('sethome').textContent='Tap the map';map.getContainer().style.cursor='';setHome(e.latlng.lat,e.latlng.lng,'from map')});
@@ -444,7 +450,7 @@ function compute(){
 }
 function render(){
   const d=new Date();tiles($('clock'),hm(d),5,true);
-  drawLog();drawTrains();
+  drawLog();drawTrains();tickMap();
   if(!lastOk)return;
   const now=Date.now();
   const vis=passes.filter(p=>p.eta>now-3*6e4&&p.eta<now+4*3.6e6);
@@ -480,23 +486,81 @@ function render(){
     mb.hidden=false;$('meterb').style.width=(done*100).toFixed(1)+'%';$('meterb').style.background=nx.dir>0?'var(--east)':'var(--west)';
   }else mb.hidden=true;
 }
-function drawMap(){
-  layer.clearLayers();
+// ---------- map trains: glide along the real track between updates
+const hav=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,h=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+fetch('nec_shape.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{
+  if(!j||!j.pts||j.pts.length<2)return;
+  const cum=[0];for(let i=1;i<j.pts.length;i++)cum.push(cum[i-1]+hav(j.pts[i-1],j.pts[i]));
+  SH={pts:j.pts,cum};compute();syncMap();render();
+}).catch(()=>{});
+function shProject(lat,lon){ // -> {s: km along track (NY to Boston), d: km off track}
+  const kx=Math.cos(lat*Math.PI/180)*111.32,ky=110.57,P=SH.pts;let best=null;
+  for(let i=0;i<P.length-1;i++){
+    const ax=(P[i][1]-lon)*kx,ay=(P[i][0]-lat)*ky,dx=(P[i+1][1]-P[i][1])*kx,dy=(P[i+1][0]-P[i][0])*ky;
+    const L2=dx*dx+dy*dy;let t=L2?-(ax*dx+ay*dy)/L2:0;t=Math.max(0,Math.min(1,t));
+    const d=Math.hypot(ax+t*dx,ay+t*dy);
+    if(!best||d<best.d)best={s:SH.cum[i]+t*(SH.cum[i+1]-SH.cum[i]),d};
+  }
+  return best;
+}
+function shPoint(s){
+  const C=SH.cum,P=SH.pts;s=Math.max(0,Math.min(C.at(-1),s));
+  let lo=0,hi=C.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(C[m]<=s)lo=m;else hi=m}
+  const f=(s-C[lo])/((C[hi]-C[lo])||1);return[P[lo][0]+f*(P[hi][0]-P[lo][0]),P[lo][1]+f*(P[hi][1]-P[lo][1])];
+}
+const movers={}; // id -> {s,v,at,dir} or {lat,lon}; SLE movers computed per tick
+let stationS=null;
+function syncMap(){
+  if(SH&&!stationS){stationS={};for(const k of['NHV','OSB','NLC'])stationS[k]=shProject(ST[k][0],ST[k][1]).s}
+  const live=new Set();
   for(const t of trains){
     const lat=+t.lat,lon=+t.lon;
     if(!Number.isFinite(lat)||t.trainState!=='Active')continue;
     if(lat<40.4||lat>42.7||lon<-74.4||lon>-70.7)continue;
     const d=dirOf(t);if(!d)continue;
+    live.add(t.trainID);
+    const pr=SH?shProject(lat,lon):null;
+    movers[t.trainID]=pr&&pr.d<1.5?{s:pr.s,v:+t.velocity||0,at:first(ms(t.lastValTS),Date.now()),dir:d}:{lat,lon};
     const p=passes.find(x=>x.tr.trainID===t.trainID);
-    const m=L.marker([lat,lon],{icon:L.divIcon({className:'',html:`<div class="tm" style="background:${d>0?'var(--east)':'var(--west)'}">${esc(t.trainNum)}</div>`,iconSize:[50,24],iconAnchor:[25,12]}),zIndexOffset:p?500:0})
-      .bindPopup(`<b>${isAcela(t)?'Acela':esc(t.routeName)} ${esc(t.trainNum)}</b><br>${esc(t.origName)} → ${esc(t.destName)}<br>${Math.round(+t.velocity||0)} mph · next stop ${esc(t.eventName)}${p?`<br>Passes the house ≈ ${hhmm(p.eta)}`:''}`);
-    m.addTo(layer);markers[t.trainID]=m;
+    let m=markers[t.trainID];
+    if(!m){m=L.marker([lat,lon],{icon:L.divIcon({className:'',html:`<div class="tm" style="background:${d>0?'var(--east)':'var(--west)'}">${esc(t.trainNum)}</div>`,iconSize:[50,24],iconAnchor:[25,12]})}).addTo(layer);markers[t.trainID]=m}
+    m.setZIndexOffset(p?500:0);
+    m.bindPopup(`<b>${isAcela(t)?'Acela':esc(t.routeName)} ${esc(t.trainNum)}</b><br>${esc(t.origName)} → ${esc(t.destName)}<br>${Math.round(+t.velocity||0)} mph · next stop ${esc(t.eventName)}${p?`<br>Passes the house ≈ ${hhmm(p.eta)}`:''}`);
   }
+  for(const id in markers)if(!live.has(id)&&!id.startsWith('SLE')){layer.removeLayer(markers[id]);delete markers[id];delete movers[id]}
+  tickMap();
+}
+function tickMap(){
+  const now=Date.now();
+  for(const id in movers){
+    const M=movers[id],m=markers[id];if(!m)continue;
+    if(M.lat!=null){m.setLatLng([M.lat,M.lon]);continue}
+    const dt=Math.min(Math.max(now-M.at,0),4*6e4);
+    m.setLatLng(shPoint(M.s+M.dir*M.v*1.609344*dt/3.6e6));
+  }
+  // Shore Line East: place by timetable along the track
+  if(!SH||!stationS)return;
+  const seen=new Set();
+  for(const r of sleRuns()){
+    if(now<r.pts[0].at||now>r.pts.at(-1).at)continue;
+    for(let i=0;i<r.pts.length-1;i++){const a=r.pts[i],b=r.pts[i+1];
+      if(now<a.at||now>b.at)continue;
+      const sa=stationS[a.k],sb=stationS[b.k];if(sa==null||sb==null)break;
+      const ll=shPoint(sa+(now-a.at)/((b.at-a.at)||1)*(sb-sa));seen.add(r.id);
+      let m=markers[r.id];
+      if(!m){const c=r.dir>0?'var(--east)':'var(--west)';
+        m=L.marker(ll,{icon:L.divIcon({className:'',html:`<div class="tm" style="background:#15171a;color:#fff;border:2px dashed ${c}">${esc(r.n)}</div>`,iconSize:[50,24],iconAnchor:[25,12]})})
+          .bindPopup(`<b>CTrail Shore Line East ${esc(r.n)}</b><br>${esc(ST[r.pts[0].k][3])} → ${esc(ST[r.pts.at(-1).k][3])}<br>Position estimated from the schedule`).addTo(layer);markers[r.id]=m}
+      else m.setLatLng(ll);
+      break;
+    }
+  }
+  for(const id in markers)if(id.startsWith('SLE')&&!seen.has(id)){layer.removeLayer(markers[id]);delete markers[id]}
 }
 function focusTrain(id){
   const m=markers[id];
   if(m){map.setView(m.getLatLng(),12);m.openPopup();$('map').scrollIntoView({behavior:'smooth',block:'center'})}
-  else $('status').textContent=id.startsWith('SLE')?"Shore Line East trains don't report GPS, so they're not on the map.":"That train hasn't left its first station yet.";
+  else $('status').textContent=id.startsWith('SLE')?"That Shore Line East train isn't running right now.":"That train hasn't left its first station yet.";
 }
 async function load(){
   try{
@@ -504,7 +568,7 @@ async function load(){
     if(!r.ok)throw new Error('HTTP '+r.status);
     const d=await r.json();
     trains=Object.values(d).flat().filter(t=>t&&(t.provider||'Amtrak')==='Amtrak');
-    lastOk=Date.now();compute();updatePositions();drawMap();
+    lastOk=Date.now();compute();updatePositions();syncMap();
     $('status').textContent=`Updated ${hhmm(lastOk)} · ${Object.keys(pos).length} trains on the line`;
     render();
     $('banner').style.display='none';$('live').classList.add('on');
