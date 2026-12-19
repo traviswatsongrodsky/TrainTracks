@@ -1,0 +1,4 @@
+https://ctrides.com/slegtfs.zip failed: <HTTPError 404: 'Not Found'>
+http://ctrides.com/slegtfs.zip failed: <HTTPError 404: 'Not Found'>
+https://www.shorelineeast.com/google_transit.zip failed: <HTTPError 404: 'Not Found'>
+http://www.shorelineeast.com/google_transit.zip failed: <HTTPError 404: 'Not Found'>
