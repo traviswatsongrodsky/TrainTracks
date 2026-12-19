@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEC train watch</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f6,#121417);--card:light-dark(#fff,#1b1e22);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#5b6470,#9aa3ad);--line:light-dark(#e2e5e9,#2a2f35);--east:#0b74d1;--west:#d9302b;--ok:#1f9d55;--late:#e0a000}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button{font:inherit;cursor:pointer;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700}
+button:focus-visible{outline:3px solid var(--east);outline-offset:2px}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:18px clamp(16px,3vw,32px);background:#101418;color:#fff}
+header h1{margin:0;font-size:clamp(24px,4vw,36px);line-height:1.05;font-weight:800}
+header p{margin:4px 0 0;color:#aab3bd;font-size:14px}
+#clock{font-size:clamp(28px,5vw,44px);font-weight:800;font-variant-numeric:tabular-nums}
+#banner{display:none;padding:10px clamp(16px,3vw,32px);background:var(--west);color:#fff;font-weight:600}
+</style>
+<header>
+  <div><h1>Trains behind the house</h1><p id="where">Amtrak Northeast Corridor · Shore Line</p></div>
+  <div id="clock">--:--</div>
+</header>
+<div id="banner"></div>
+
+<style>
+main{display:grid;gap:16px;padding:16px clamp(16px,3vw,32px) 32px;max-width:1500px;margin:0 auto}
+@media(min-width:960px){main{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}#mapcard{position:sticky;top:16px;align-self:start}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+#hero{background:#ffd84a;color:#101418;border:0}
+#hero .lbl{font-weight:700;font-size:14px}
+#hero .big{font-size:clamp(40px,8vw,64px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+#hero .sub{font-size:17px;font-weight:600}
+.cols{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+h2{margin:0 0 10px;font-size:20px;display:flex;align-items:center;gap:8px}
+h2 i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.tr{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;cursor:pointer}
+.tr:first-of-type{border-top:0}
+.cd{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.cd small{display:block;font-size:13px;font-weight:600;color:var(--mute)}
+.nm{font-weight:700}
+.od{color:var(--mute);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{font-size:13px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--line)}
+.chip.ok{background:var(--ok);color:#fff}.chip.late{background:var(--late);color:#101418}.chip.vlate{background:var(--west);color:#fff}
+.passed{opacity:.5}
+.empty{color:var(--mute);font-size:14px}
+#map{height:clamp(360px,60vh,640px);border-radius:10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.bar span{color:var(--mute);font-size:13px}
+.bar input{flex:1 1 220px;min-height:44px;font:16px Manrope,sans-serif;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+form.bar{margin:0 0 10px}
+.tm{display:grid;place-items:center;min-width:34px;height:22px;padding:0 5px;border-radius:11px;color:#fff;font:700 12px Manrope,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px #0006;white-space:nowrap}
+.hm{width:22px;height:22px;border-radius:50%;background:#ffd84a;border:3px solid #101418;box-shadow:0 0 0 6px #ffd84a66}
+footer{grid-column:1/-1;color:var(--mute);font-size:13px}
+footer a{color:inherit}
+</style>
+<main>
+  <div style="display:grid;gap:16px">
+    <section class="card" id="hero"><div class="lbl">Next train past your spot</div><div class="big" id="hbig">Loading…</div><div class="sub" id="hsub"></div></section>
+    <div class="cols">
+      <section class="card" id="east"><h2><i style="background:var(--east)"></i>Toward Boston</h2><div id="elist" class="empty">Waiting for data…</div></section>
+      <section class="card" id="west"><h2><i style="background:var(--west)"></i>Toward New York</h2><div id="wlist" class="empty">Waiting for data…</div></section>
+    </div>
+  </div>
+  <section class="card" id="mapcard">
+    <div class="bar"><button id="gps">Use my location</button><button id="sethome">Tap map to set</button><button id="recenter">Recenter</button></div>
+    <form class="bar" id="llform"><input id="ll" placeholder="Paste lat, lon (from Google Maps)" aria-label="Latitude, longitude"><button type="submit">Set</button></form>
+    <div class="bar"><span id="status">Connecting…</span></div>
+    <div id="map"></div>
+  </section>
+  <footer>Live data from the <a href="https://amtraker.com">Amtraker</a> API (re-served from Amtrak's Track Your Train map), refreshed every 30 s. Pass times are estimates: the page interpolates between the stations on either side of your spot, and uses the train's GPS position once it's in that stretch. Amtrak positions can lag 1–5 minutes. Track overlay © OpenRailwayMap, map © OpenStreetMap contributors, © CARTO.</footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const API='https://api-v3.amtraker.com/v3/trains';
+// NEC stations: [lat, lon, approx route miles from NY Penn, name]
+const ST={
+ NYP:[40.7506,-73.9935,0,'New York Penn'],NRO:[40.9115,-73.7838,16.5,'New Rochelle'],STM:[41.0469,-73.5419,33.1,'Stamford'],
+ BRP:[41.1789,-73.1872,55.9,'Bridgeport'],NHV:[41.2977,-72.9265,72.3,'New Haven'],STS:[41.3047,-72.9217,72.8,'New Haven State St'],
+ OSB:[41.3005,-72.3763,105.9,'Old Saybrook'],NLC:[41.3543,-72.0932,122.8,'New London'],MYS:[41.3507,-71.9631,131.7,'Mystic'],
+ WLY:[41.3810,-71.8317,140.4,'Westerly'],KIN:[41.4844,-71.5258,157.6,'Kingston'],PVD:[41.8296,-71.4135,185.1,'Providence'],
+ RTE:[42.2104,-71.1475,215.6,'Route 128'],BBY:[42.3473,-71.0754,228.3,'Back Bay'],BOS:[42.3519,-71.0552,229.4,'Boston South Station']};
+const LINE=Object.values(ST).filter((s,i,a)=>s!==ST.STS).sort((a,b)=>a[2]-b[2]);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const first=(...v)=>v.find(x=>Number.isFinite(x));
+const ms=s=>s?new Date(s).getTime():NaN;
+const hhmm=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+
+let home={lat:41.3543,lon:-72.0932};
+try{const h=JSON.parse(localStorage.getItem('necHome'));if(h&&h.lat)home=h}catch(e){}
+
+function project(lat,lon){
+  let best=null;const kx=Math.cos(lat*Math.PI/180)*111.32,ky=110.57;
+  for(let i=0;i<LINE.length-1;i++){
+    const A=LINE[i],B=LINE[i+1];
+    const ax=(A[1]-lon)*kx,ay=(A[0]-lat)*ky,dx=(B[1]-A[1])*kx,dy=(B[0]-A[0])*ky;
+    let t=-(ax*dx+ay*dy)/(dx*dx+dy*dy);t=Math.max(0,Math.min(1,t));
+    const d=Math.hypot(ax+t*dx,ay+t*dy);
+    if(!best||d<best.dist)best={mp:A[2]+t*(B[2]-A[2]),dist:d};
+  }
+  return best;
+}
+let HP=project(home.lat,home.lon);
+
+function passFor(tr){
+  const stops=(tr.stations||[]).filter(s=>ST[s.code]&&s.code!=='STS');
+  if(stops.length<2)return null;
+  const dir=ST[stops.at(-1).code][2]>ST[stops[0].code][2]?1:-1;
+  const H=HP.mp;
+  for(let i=0;i<stops.length-1;i++){
+    const a=stops[i],b=stops[i+1],ma=ST[a.code][2],mb=ST[b.code][2];
+    if((H-ma)*(H-mb)>0)continue;
+    const ta=first(ms(a.dep),ms(a.arr),ms(a.schDep),ms(a.schArr)),tb=first(ms(b.arr),ms(b.dep),ms(b.schArr),ms(b.schDep));
+    if(!(tb>ta))return null;
+    const f=(H-ma)/(mb-ma);
+    let eta=ta+f*(tb-ta),how='estimate';
+    const sa=first(ms(a.schDep),ms(a.schArr)),sb=first(ms(b.schArr),ms(b.schDep));
+    const sch=Number.isFinite(sa)&&Number.isFinite(sb)?sa+f*(sb-sa):NaN;
+    const between=a.status==='Departed'&&b.status!=='Departed';
+    if(tr.trainState==='Active'&&between&&Number.isFinite(+tr.lat)){
+      const p=project(+tr.lat,+tr.lon);
+      if(p.dist<12&&(p.mp-ma)*(p.mp-mb)<=0){
+        const mph=Math.abs(mb-ma)/((tb-ta)/3.6e6);
+        const at=first(ms(tr.lastValTS),Date.now());
+        eta=at+((H-p.mp)*dir)/mph*3.6e6;how='live GPS';
+      }
+    }
+    return {tr,eta,sch,dir,a,b,how,between};
+  }
+  return null;
+}
+
+const map=L.map('map',{zoomControl:true}).setView([home.lat,home.lon],11);
+const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark?'dark_all':'light_all'}/{z}/{x}/{y}{r}.png`,{maxZoom:19,attribution:'© OpenStreetMap contributors © CARTO'}).addTo(map);
+L.tileLayer('https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png',{maxZoom:19,opacity:.75,attribution:'© OpenRailwayMap'}).addTo(map);
+const homeM=L.marker([home.lat,home.lon],{icon:L.divIcon({className:'',html:'<div class="hm"></div>',iconSize:[22,22],iconAnchor:[11,11]}),zIndexOffset:1000}).addTo(map).bindTooltip('Your spot');
+const layer=L.layerGroup().addTo(map);
+const markers={};
+let picking=false;
+$('sethome').onclick=()=>{picking=!picking;$('sethome').textContent=picking?'Tap the map at your house…':'Tap map to set';map.getContainer().style.cursor=picking?'crosshair':''};
+$('recenter').onclick=()=>map.setView([home.lat,home.lon],11);
+function setHome(lat,lon,note){
+  home={lat:+lat.toFixed(6),lon:+lon.toFixed(6)};
+  try{localStorage.setItem('necHome',JSON.stringify(home))}catch(_){}
+  homeM.setLatLng([home.lat,home.lon]);map.setView([home.lat,home.lon],Math.max(map.getZoom(),13));
+  HP=project(home.lat,home.lon);compute();render();
+  $('status').textContent=`Spot set to ${home.lat}, ${home.lon}${note?' · '+note:''}`;
+}
+map.on('click',e=>{
+  if(!picking)return;picking=false;$('sethome').textContent='Tap map to set';map.getContainer().style.cursor='';
+  setHome(e.latlng.lat,e.latlng.lng,'from map');
+});
+$('gps').onclick=()=>{
+  if(!navigator.geolocation){$('status').textContent='This browser has no location access — paste coordinates instead.';return}
+  $('status').textContent='Getting a precise fix… (allow location when asked)';
+  let best=null,done=false;
+  const id=navigator.geolocation.watchPosition(p=>{
+    if(!best||p.coords.accuracy<best.coords.accuracy)best=p;
+    if(best.coords.accuracy<=15)finish();
+  },err=>{if(!best){done=true;navigator.geolocation.clearWatch(id);$('status').textContent=`Location unavailable (${err.message}). Tap the map or paste coordinates.`}},
+  {enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  const finish=()=>{if(done||!best)return;done=true;navigator.geolocation.clearWatch(id);
+    setHome(best.coords.latitude,best.coords.longitude,`GPS ±${Math.round(best.coords.accuracy)} m`)};
+  setTimeout(finish,15000);
+};
+$('llform').addEventListener('submit',e=>{
+  e.preventDefault();
+  const m=$('ll').value.match(/(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)/);
+  if(!m){$('status').textContent='Use the form “41.3543, -72.0932”.';return}
+  const la=+m[1],lo=+m[2];
+  if(Math.abs(la)>90||Math.abs(lo)>180){$('status').textContent='Those coordinates are out of range.';return}
+  setHome(la,lo,'entered');
+});
+
+let trains=[],passes=[],lastOk=0;
+function compute(){
+  passes=trains.map(passFor).filter(Boolean).filter(p=>['Active','Predeparture'].includes(p.tr.trainState)||p.eta>Date.now()-6e4);
+  passes.sort((x,y)=>x.eta-y.eta);
+}
+function countdown(eta){
+  const m=Math.round((eta-Date.now())/6e4);
+  if(m<-0.5)return[`${-m}m ago`,'passed'];
+  if(m<1)return['Now','due'];
+  if(m<60)return[`${m} min`,''];
+  return[`${Math.floor(m/60)}h ${m%60}m`,''];
+}
+function lateChip(p){
+  if(!Number.isFinite(p.sch))return'';
+  const d=Math.round((p.eta-p.sch)/6e4);
+  if(d<=2)return'<span class="chip ok">On time</span>';
+  return`<span class="chip ${d>=15?'vlate':'late'}">${d} min late</span>`;
+}
+function row(p){
+  const t=p.tr,[cd,cls]=countdown(p.eta);
+  const pos=p.between?`Between ${esc(ST[p.a.code][3])} and ${esc(ST[p.b.code][3])}`:(t.trainState==='Predeparture'?'Not yet departed origin':`Next: ${esc(t.eventName||'')}`);
+  const sp=t.trainState==='Active'&&+t.velocity>1?`<span class="chip">${Math.round(+t.velocity)} mph</span>`:'';
+  return`<div class="tr ${cls==='passed'?'passed':''}" data-id="${esc(t.trainID)}"><div class="cd">${cd}<small>${hhmm(p.eta)}</small></div>
+  <div><div class="nm">${esc(t.routeName)} ${esc(t.trainNum)}</div><div class="od">${esc(t.origName)} → ${esc(t.destName)}</div>
+  <div class="od">${pos}</div><div class="chips">${lateChip(p)}${sp}<span class="chip">${p.how}</span></div></div></div>`;
+}
+function render(){
+  $('clock').textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
+  if(!lastOk)return;
+  const now=Date.now(),win=now+4*3.6e6;
+  const vis=passes.filter(p=>p.eta>now-3*6e4&&p.eta<win);
+  for(const [d,el] of [[1,'elist'],[-1,'wlist']]){
+    const L2=vis.filter(p=>p.dir===d).slice(0,5);
+    $(el).className=L2.length?'':'empty';
+    $(el).innerHTML=L2.length?L2.map(row).join(''):'No trains due in the next 4 hours.';
+  }
+  const nx=vis.find(p=>p.eta>=now-3e4);
+  if(nx){const t=nx.tr;$('hbig').textContent=countdown(nx.eta)[0];
+    $('hsub').textContent=`${t.routeName} ${t.trainNum} ${nx.dir>0?'toward Boston':'toward New York'} · ${hhmm(nx.eta)} · ${t.origName} → ${t.destName}`;}
+  else{$('hbig').textContent='None soon';$('hsub').textContent='No trains due in the next 4 hours.';}
+  $('where').textContent=`Amtrak Northeast Corridor · your spot ≈ ${HP.mp.toFixed(1)} mi from NY Penn`+(HP.dist>5?` (that's ${HP.dist.toFixed(0)} km from the line — set your spot)`:'');
+}
+function drawMap(){
+  layer.clearLayers();
+  const ne=new Set(passes.map(p=>p.tr.trainID));
+  for(const t of trains){
+    const lat=+t.lat,lon=+t.lon;
+    if(!Number.isFinite(lat)||t.trainState!=='Active')continue;
+    if(lat<40.4||lat>42.7||lon<-74.4||lon>-70.7)continue;
+    const p=passes.find(x=>x.tr.trainID===t.trainID);
+    const col=p?(p.dir>0?'var(--east)':'var(--west)'):'#7a828c';
+    const m=L.marker([lat,lon],{icon:L.divIcon({className:'',html:`<div class="tm" style="background:${col}">${esc(t.trainNum)}</div>`,iconSize:[40,22],iconAnchor:[20,11]}),zIndexOffset:p?500:0})
+      .bindPopup(`<b>${esc(t.routeName)} ${esc(t.trainNum)}</b><br>${esc(t.origName)} → ${esc(t.destName)}<br>${Math.round(+t.velocity||0)} mph · heading ${esc(t.heading)}<br>Next stop: ${esc(t.eventName)}${p?`<br>Passes you ≈ ${hhmm(p.eta)}`:''}`);
+    m.addTo(layer);markers[t.trainID]=m;
+  }
+}
+document.addEventListener('click',e=>{
+  const r=e.target.closest('.tr');if(!r)return;const m=markers[r.dataset.id];
+  if(m){map.setView(m.getLatLng(),12);m.openPopup();$('mapcard').scrollIntoView({behavior:'smooth',block:'start'})}
+  else $('status').textContent='That train has no GPS position yet.';
+});
+async function load(){
+  try{
+    const r=await fetch(API,{cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const d=await r.json();
+    trains=Object.values(d).flat().filter(t=>t&&(t.provider||'Amtrak')==='Amtrak');
+    lastOk=Date.now();compute();drawMap();render();
+    $('banner').style.display='none';
+    $('status').textContent=`Updated ${hhmm(lastOk)} · ${passes.filter(p=>p.tr.trainState==='Active').length} NEC trains moving`;
+  }catch(err){
+    $('banner').style.display='block';
+    $('banner').textContent=`Can't reach the live train feed (${err.message}). Retrying every 30 seconds.`+(lastOk?` Showing data from ${hhmm(lastOk)}.`:'');
+  }
+}
+load();setInterval(load,30000);setInterval(render,1000);
+}
+</script>
+</body>
+</html>
