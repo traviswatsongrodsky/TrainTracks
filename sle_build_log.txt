@@ -5,3 +5,5 @@ agencies: [('1228', 'Temporary Amtrak Chartered Vehicle'), ('147', 'Roadrunner S
 SLE rail routes: [('42948', 'Commuter Rail')]
 trips kept: 98 of 108 trips with keyed stops: 108
 Wrote sle.json: 98 trips, 5 service patterns
+NE Regional shapes: 27
+No NEC shape found
