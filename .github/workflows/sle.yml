@@ -22,5 +22,5 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add sle.json sle_build_log.txt 2>/dev/null || git add sle_build_log.txt
+          git add sle_build_log.txt; git add sle.json nec_shape.json 2>/dev/null || git add sle.json || true
           git diff --cached --quiet || (git commit -m "Update Shore Line East schedule" && git push)

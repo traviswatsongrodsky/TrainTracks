@@ -112,3 +112,40 @@ json.dump({"generated": datetime.datetime.now(datetime.timezone.utc).isoformat(t
            "source": URL, "services": services, "trips": out_trips},
           open(OUT, "w"), separators=(",", ":"))
 log(f"Wrote {OUT}: {len(out_trips)} trips, {len(services)} service patterns")
+
+# ---------- NEC track shape for the map (from a Northeast Regional trip's shape)
+try:
+    import math
+    def hav(a, b):
+        R = 6371.0
+        la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+        h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+        return 2 * R * math.asin(math.sqrt(h))
+    ner = {r["route_id"] for r in routes if "northeast regional" in (r.get("route_long_name", "") or "").lower()}
+    cand = {t["shape_id"] for t in rd("trips.txt") if t["route_id"] in ner and t.get("shape_id")}
+    log("NE Regional shapes:", len(cand))
+    pts = {}
+    name = next(n for n in z.namelist() if n.split("/")[-1] == "shapes.txt")
+    for row in csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig")):
+        if row["shape_id"] in cand:
+            lat, lon = float(row["shape_pt_lat"]), float(row["shape_pt_lon"])
+            if 40.70 <= lat <= 42.40 and -74.05 <= lon <= -71.00:
+                pts.setdefault(row["shape_id"], []).append((int(row["shape_pt_sequence"]), lat, lon))
+    NLC, KIN, NYP = (41.3543, -72.0932), (41.4844, -71.5258), (40.7506, -73.9935)
+    best = None
+    for sid, p in pts.items():
+        p.sort()
+        ll = [(a, b) for _, a, b in p]
+        if min(hav(NLC, q) for q in ll) > 0.6 or min(hav(KIN, q) for q in ll) > 0.6: continue
+        if best is None or len(ll) > len(best): best = ll
+    if best:
+        if hav(best[-1], NYP) < hav(best[0], NYP): best.reverse()   # run New York -> Boston
+        keep = [best[0]]
+        for q in best[1:]:
+            if hav(keep[-1], q) >= 0.03: keep.append(q)
+        json.dump({"pts": [[round(a, 5), round(b, 5)] for a, b in keep]}, open("nec_shape.json", "w"), separators=(",", ":"))
+        log(f"Wrote nec_shape.json: {len(keep)} points")
+    else:
+        log("No NEC shape found")
+except Exception as e:
+    log("shape step failed:", repr(e)[:300])
