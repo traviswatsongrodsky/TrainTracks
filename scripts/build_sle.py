@@ -5,15 +5,34 @@ passes the house), with their times there and at New Haven, plus the service cal
 """
 import csv, io, json, sys, zipfile, urllib.request, datetime
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "https://ctrides.com/slegtfs.zip"
+URLS = [sys.argv[1]] if len(sys.argv) > 1 else [
+    "https://ctrides.com/slegtfs.zip",
+    "http://ctrides.com/slegtfs.zip",
+    "https://www.shorelineeast.com/google_transit.zip",
+    "http://www.shorelineeast.com/google_transit.zip",
+]
 OUT = "sle.json"
+LOG = open("sle_build_log.txt", "w")
+def log(*a):
+    print(*a); print(*a, file=LOG); LOG.flush()
 
-if URL.startswith("http"):
-    req = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0 (TrainTracks schedule builder)"})
-    data = urllib.request.urlopen(req, timeout=60).read()
-else:
-    data = open(URL, "rb").read()
-z = zipfile.ZipFile(io.BytesIO(data))
+z = None
+for URL in URLS:
+    try:
+        if URL.startswith("http"):
+            req = urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36"})
+            resp = urllib.request.urlopen(req, timeout=60)
+            data = resp.read()
+            log(URL, "->", resp.status, resp.headers.get("Content-Type"), len(data), "bytes")
+        else:
+            data = open(URL, "rb").read()
+        z = zipfile.ZipFile(io.BytesIO(data))
+        log("zip files:", z.namelist())
+        break
+    except Exception as e:
+        log(URL, "failed:", repr(e)[:300])
+if z is None:
+    sys.exit(1)
 
 def rd(name):
     for n in z.namelist():
@@ -29,6 +48,8 @@ def key(name):
     return None
 
 stops = {s["stop_id"]: key(s.get("stop_name", "")) for s in rd("stops.txt")}
+log("stops:", [(s["stop_id"], s.get("stop_name")) for s in rd("stops.txt")][:40])
+log("routes:", [(r["route_id"], r.get("route_type"), r.get("route_short_name"), r.get("route_long_name")) for r in rd("routes.txt")])
 rail = {r["route_id"] for r in rd("routes.txt") if r.get("route_type", "").strip() in ("2", "100", "106")}
 trips = {t["trip_id"]: t for t in rd("trips.txt") if not rail or t["route_id"] in rail}
 
@@ -64,6 +85,7 @@ for c in rd("calendar_dates.txt"):
 
 used = {t["sv"] for t in out_trips}
 services = {k: v for k, v in services.items() if k in used}
+log("trips kept:", len(out_trips), "of", len(trips), "trips with keyed stops:", len(times))
 if not out_trips:
     sys.exit("No Shore Line East trips found between Old Saybrook and New London; not writing sle.json")
 
@@ -71,4 +93,4 @@ out_trips.sort(key=lambda t: (t["dir"], t["t"]["OSB"]))
 json.dump({"generated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
            "source": URL, "services": services, "trips": out_trips},
           open(OUT, "w"), separators=(",", ":"))
-print(f"Wrote {OUT}: {len(out_trips)} trips, {len(services)} service patterns")
+log(f"Wrote {OUT}: {len(out_trips)} trips, {len(services)} service patterns")

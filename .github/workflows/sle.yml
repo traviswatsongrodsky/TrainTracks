@@ -18,8 +18,9 @@ jobs:
           python-version: "3.12"
       - run: python scripts/build_sle.py
       - name: Commit if changed
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add sle.json
+          git add sle.json sle_build_log.txt 2>/dev/null || git add sle_build_log.txt
           git diff --cached --quiet || (git commit -m "Update Shore Line East schedule" && git push)
