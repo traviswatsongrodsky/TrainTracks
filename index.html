@@ -89,11 +89,12 @@ main{display:grid;gap:18px;padding-bottom:40px}
 .row .note{flex-basis:100%;font-size:13px;color:var(--mute);padding:3px 0 6px;min-height:22px}
 .row.empty .ch{color:transparent}
 .row.past .ch{color:#5d646d}
-.note .ok{color:var(--ok)}.note .lt{color:var(--late)}.note .ac{color:#ff8aa0}
+.note .ok{color:var(--ok)}.note .lt{color:var(--late)}.note .ac{color:#ff8aa0}.note .sl{color:#5fb2ff}
+.pill.sle{color:#5fb2ff}
 </style>
 <div class="cols">
-  <section class="panel board" style="--c:var(--east)"><h3><i></i>To Boston</h3><div class="rows" id="east"></div></section>
-  <section class="panel board" style="--c:var(--west)"><h3><i></i>To New York</h3><div class="rows" id="west"></div></section>
+  <section class="panel board" style="--c:var(--east)"><h3><i></i>Eastbound <span style="color:var(--mute);font-weight:500">· Boston &amp; New London</span></h3><div class="rows" id="east"></div></section>
+  <section class="panel board" style="--c:var(--west)"><h3><i></i>Westbound <span style="color:var(--mute);font-weight:500">· New York &amp; New Haven</span></h3><div class="rows" id="west"></div></section>
 </div>
 
 <style>
@@ -128,9 +129,10 @@ footer a{color:inherit}
     <h3>Grace's logbook · today</h3>
     <div class="logtop"><span class="f" id="count"></span><span class="unit" id="countu">trains</span></div>
     <div class="lg" id="lg"></div>
+    <div class="bar"><button id="freight">Spotted a freight train</button><span>Freight trains don't report where they are, so log them by hand.</span></div>
   </section>
 </div>
-<footer>Live data from the <a href="https://amtraker.com">Amtraker</a> API (Amtrak's Track Your Train feed), checked every 30 seconds; between checks, trains glide along at their last reported speed. Times are estimates and Amtrak's positions can lag a few minutes. Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, tracks © OpenRailwayMap.</footer>
+<footer>Live data from the <a href="https://amtraker.com">Amtraker</a> API (Amtrak's Track Your Train feed), checked every 30 seconds; between checks, trains glide along at their last reported speed. Times are estimates and Amtrak's positions can lag a few minutes. CTrail Shore Line East times come from CTDOT's published schedule, refreshed daily; those trains don't report live positions, so delays and cancellations won't show. Freight railroads publish no train data at all. Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, tracks © OpenRailwayMap.</footer>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -145,7 +147,7 @@ const ST={
  RTE:[42.2104,-71.1475,215.6,'Route 128'],BBY:[42.3473,-71.0754,228.3,'Back Bay'],BOS:[42.3519,-71.0552,229.4,'Boston']};
 const LINE=Object.values(ST).sort((a,b)=>a[2]-b[2]);
 const DIAG=['NHV','OSB','NLC','MYS','WLY','KIN','PVD'];
-const SHORT={BOS:'BOSTON',BBY:'BOSTON',NYP:'NEW YORK',WAS:'WASH DC',PHL:'PHILLY',NPN:'NEWPORT',NFK:'NORFOLK',RVR:'RICHMOND',RGH:'RALEIGH',HAR:'HARRSBRG',SPG:'SPRNGFLD',PVD:'PROVIDNC',NHV:'NEW HAVEN',BAL:'BALTIMRE',RNK:'ROANOKE',LYH:'LYNCHBRG'};
+const SHORT={NLC:'N LONDON',NHV:'N HAVEN',OSB:'SAYBROOK',BOS:'BOSTON',BBY:'BOSTON',NYP:'NEW YORK',WAS:'WASH DC',PHL:'PHILLY',NPN:'NEWPORT',NFK:'NORFOLK',RVR:'RICHMOND',RGH:'RALEIGH',HAR:'HARRSBRG',SPG:'SPRNGFLD',PVD:'PROVIDNC',BAL:'BALTIMRE',RNK:'ROANOKE',LYH:'LYNCHBRG'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const first=(...v)=>v.find(x=>Number.isFinite(x));
@@ -319,9 +321,10 @@ function updatePositions(){
 function drawTrains(){
   if(!stops.length)return;
   const now=Date.now(),lo=stops[0].mp,hi=stops.at(-1).mp,seen=new Set();
-  for(const id in pos){
-    const P=pos[id],dt=Math.min(Math.max(now-P.at,0),4*6e4);
-    const mp=P.mp+P.dir*P.v*dt/3.6e6;
+  const all={...pos};for(const q of slePositions(now))all[q.id]=q;
+  for(const id in all){
+    const P=all[id],dt=P.sle?0:Math.min(Math.max(now-P.at,0),4*6e4);
+    const mp=P.sle?P.mp:P.mp+P.dir*P.v*dt/3.6e6;
     if(mp<lo-1||mp>hi+1)continue;
     seen.add(id);
     let g=gEls[id];
@@ -331,7 +334,7 @@ function drawTrains(){
       const label=String(P.t.trainNum),w=Math.max(50,label.length*9+30);
       const y=up?TY-40:TY-76;
       el('line',{x1:0,y1:TY-8,x2:0,y2:y+24,stroke:c,'stroke-width':2},g);
-      el('rect',{x:-w/2,y,width:w,height:24,rx:12,fill:c},g);
+      el('rect',P.sle?{x:-w/2+1,y:y+1,width:w-2,height:22,rx:11,fill:'var(--panel)',stroke:c,'stroke-width':2,'stroke-dasharray':'4 3'}:{x:-w/2,y,width:w,height:24,rx:12,fill:c},g);
       el('path',{d:up?`M${w/2-15} ${y+7}l7 5-7 5z`:`M${-w/2+15} ${y+7}l-7 5 7 5z`,fill:'#fff'},g);
       const tx=el('text',{x:up?-4:4,y:y+17,'font-size':13,'font-weight':800,fill:'#fff','text-anchor':'middle'},g);
       tx.textContent=label;
@@ -368,7 +371,7 @@ function fillBoard(id,list){
     tiles(r.querySelector('.c3'),short(t.destCode,t.destName),8);
     tiles(r.querySelector('.c4'),inText(p.eta),4,true);
     const st=L2==null?'':L2<=2?'<span class="ok">On time</span>':`<span class="lt">${L2} min late</span>`;
-    const note=`${isAcela(t)?'<span class="ac">Acela</span>':esc(t.routeName)} from ${esc(t.origName)}${st?' · '+st:''}`;
+    const note=t.sle?`<span class="sl">CTrail Shore Line East</span> from ${esc(t.origName)} · scheduled time`:`${isAcela(t)?'<span class="ac">Acela</span>':esc(t.routeName)} from ${esc(t.origName)}${st?' · '+st:''}`;
     if(r.querySelector('.note').innerHTML!==note)r.querySelector('.note').innerHTML=note;
   });
 }
@@ -387,10 +390,56 @@ function drawLog(){
     tiles(r.querySelector('.c1'),it?hm(it.at):'',5,true);tiles(r.querySelector('.c2'),it?it.num:'',4,true);tiles(r.querySelector('.c3'),it?it.to:'',8)});
 }
 
+// ---------- CTrail Shore Line East (schedule only)
+let SLE=null;
+fetch('sle.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.trips){SLE=j;compute();render()}}).catch(()=>{});
+const ymdOf=d=>`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+function runsOn(sv,d){
+  const s=SLE.services[sv];if(!s)return false;const y=ymdOf(d);
+  if(s.rm&&s.rm.includes(y))return false;
+  if(s.add&&s.add.includes(y))return true;
+  return !!(s.d&&s.d[(d.getDay()+6)%7]&&y>=s.s&&y<=s.e);
+}
+function gt(base,hms){const [h,m,x]=hms.split(':').map(Number);const d=new Date(base);d.setHours(0,0,0,0);return d.getTime()+((h*60+m)*60+(x||0))*1e3}
+function sleRuns(){ // today's + neighbouring days' trips with absolute times
+  if(!SLE)return[];const out=[];
+  for(const off of[-1,0,1]){
+    const day=new Date();day.setDate(day.getDate()+off);
+    for(const t of SLE.trips){
+      if(!runsOn(t.sv,day))continue;
+      const pts=Object.entries(t.t).map(([k,v])=>({mp:ST[k][2],at:gt(day,v),k})).sort((a,b)=>a.at-b.at);
+      out.push({id:`SLE${t.n}-${ymdOf(day)}`,n:t.n,dir:t.dir,pts});
+    }
+  }
+  return out;
+}
+function sleTrain(r){
+  const o=r.pts[0].k,d=r.pts.at(-1).k;
+  return{trainID:r.id,trainNum:r.n,routeName:'Shore Line East',sle:true,trainState:'Scheduled',origName:ST[o][3],destName:ST[d][3],destCode:d};
+}
+function slePasses(){
+  const H=HP.mp,out=[];
+  for(const r of sleRuns())for(let i=0;i<r.pts.length-1;i++){
+    const a=r.pts[i],b=r.pts[i+1];
+    if((H-a.mp)*(H-b.mp)>0)continue;
+    out.push({tr:sleTrain(r),eta:a.at+(H-a.mp)/(b.mp-a.mp)*(b.at-a.at),sch:NaN,dir:r.dir,between:false,dist:null,sle:true});break;
+  }
+  return out;
+}
+function slePositions(now){
+  const out=[];
+  for(const r of sleRuns()){
+    if(now<r.pts[0].at||now>r.pts.at(-1).at)continue;
+    for(let i=0;i<r.pts.length-1;i++){const a=r.pts[i],b=r.pts[i+1];
+      if(now>=a.at&&now<=b.at){out.push({id:r.id,mp:a.mp+(now-a.at)/(b.at-a.at||1)*(b.mp-a.mp),dir:r.dir,t:sleTrain(r),sle:true});break}}
+  }
+  return out;
+}
+
 // ---------- data + render
 let trains=[],passes=[],lastOk=0;
 function compute(){
-  passes=trains.map(passFor).filter(Boolean).filter(p=>['Active','Predeparture'].includes(p.tr.trainState)||p.eta>Date.now()-6e4);
+  passes=trains.map(passFor).filter(Boolean).filter(p=>['Active','Predeparture'].includes(p.tr.trainState)||p.eta>Date.now()-6e4).concat(slePasses());
   passes.sort((x,y)=>x.eta-y.eta);
 }
 function render(){
@@ -400,8 +449,8 @@ function render(){
   const now=Date.now();
   const vis=passes.filter(p=>p.eta>now-3*6e4&&p.eta<now+4*3.6e6);
   let added=false;
-  for(const p of vis)if(p.eta<=now&&p.tr.trainState==='Active'&&!log.items.some(i=>i.id===p.tr.trainID)){
-    log.items.push({id:p.tr.trainID,num:p.tr.trainNum,to:p.dir>0?'BOSTON':'NEW YORK',at:p.eta});added=true}
+  for(const p of vis)if(p.eta<=now&&(p.tr.trainState==='Active'||p.sle)&&!log.items.some(i=>i.id===p.tr.trainID)){
+    log.items.push({id:p.tr.trainID,num:p.tr.trainNum,to:short(p.tr.destCode,p.tr.destName),at:p.eta});added=true}
   if(added){try{localStorage.setItem('graceLog',JSON.stringify(log))}catch(_){}drawLog()}
   fillBoard('east',vis.filter(p=>p.dir>0).slice(0,NROWS));
   fillBoard('west',vis.filter(p=>p.dir<0).slice(0,NROWS));
@@ -414,15 +463,16 @@ function render(){
   if(soon){tiles($('cd'),'NOW',3);$('cdu').textContent=''}
   else if(m<60){tiles($('cd'),String(Math.max(1,Math.round(m))).padStart(2,'0'),2);$('cdu').textContent='min'}
   else{const r=Math.round(m);tiles($('cd'),`${Math.floor(r/60)}:${String(r%60).padStart(2,'0')}`,4);$('cdu').textContent='hr'}
-  $('htitle').textContent=`${isAcela(t)?'Acela':'Northeast Regional'} ${t.trainNum} to ${nx.dir>0?'Boston':'New York'}`;
+  $('htitle').textContent=t.sle?`Shore Line East ${t.trainNum} to ${t.destName}`:`${isAcela(t)?'Acela':'Northeast Regional'} ${t.trainNum} to ${nx.dir>0?'Boston':'New York'}`;
   $('hroute').textContent=`${t.origName} → ${t.destName} · passing at ${hhmm(nx.eta)}`;
   const L2=late(nx),chips=[];
+  if(t.sle)chips.push('<span class="pill sle">CTrail · scheduled time, no live tracking</span>');
   if(isAcela(t))chips.push('<span class="pill fast">Acela · up to 150 mph</span>');
   if(L2!=null)chips.push(L2<=2?'<span class="pill ok">On time</span>':`<span class="pill late">${L2} min late</span>`);
   if(nx.dist!=null&&nx.dist>0)chips.push(`<span class="pill">${nx.dist.toFixed(1)} mi away</span>`);
   if(t.trainState==='Active'&&+t.velocity>1)chips.push(`<span class="pill">${Math.round(+t.velocity)} mph</span>`);
   if(t.trainState==='Predeparture')chips.push(`<span class="pill">Still at ${esc(t.origName)}</span>`);
-  else if(!nx.between)chips.push(`<span class="pill">Next stop ${esc(t.eventName||'')}</span>`);
+  else if(!nx.between&&!t.sle&&t.eventName)chips.push(`<span class="pill">Next stop ${esc(t.eventName||'')}</span>`);
   const mh=chips.join('');if($('hmeta').innerHTML!==mh)$('hmeta').innerHTML=mh;
   const mb=$('meter');
   if(nx.between&&nx.dist!=null){
@@ -446,7 +496,7 @@ function drawMap(){
 function focusTrain(id){
   const m=markers[id];
   if(m){map.setView(m.getLatLng(),12);m.openPopup();$('map').scrollIntoView({behavior:'smooth',block:'center'})}
-  else $('status').textContent="That train hasn't left its first station yet.";
+  else $('status').textContent=id.startsWith('SLE')?"Shore Line East trains don't report GPS, so they're not on the map.":"That train hasn't left its first station yet.";
 }
 async function load(){
   try{
@@ -464,6 +514,9 @@ async function load(){
     $('bannertxt').textContent=`Can't reach the train feed (${err.message}). Retrying every 30 seconds.`+(lastOk?` Showing trains from ${hhmm(lastOk)}.`:'');
   }
 }
+$('freight').onclick=()=>{const now=Date.now();
+  if(log.items.some(i=>i.num==='FRT'&&now-i.at<12e4)){$('freight').textContent='Already logged!';setTimeout(()=>$('freight').textContent='Spotted a freight train',1500);return}
+  log.items.push({id:'F'+now,num:'FRT',to:'FREIGHT',at:now});try{localStorage.setItem('graceLog',JSON.stringify(log))}catch(_){}drawLog()};
 buildDiag();drawLog();render();load();setInterval(load,30000);setInterval(render,1000);
 }
 </script>
