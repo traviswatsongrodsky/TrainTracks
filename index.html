@@ -4,128 +4,119 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Grace's TrainTracks</title>
-<meta name="description" content="A live train-watching board for the Amtrak Shore Line: a departure-board countdown to the next train past the house, a moving line diagram of every train between New Haven and Providence, and a daily logbook.">
-<meta name="theme-color" content="#121417">
+<meta name="description" content="A live split-flap departure board for the Amtrak Shore Line: countdown to the next train past the house, a moving line diagram of every train between New Haven and Providence, and a daily logbook.">
+<meta name="theme-color" content="#0c0d0f">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1113);--card:light-dark(#f4f5f7,#181b1f);--ink:light-dark(#121417,#f1f3f5);--mute:light-dark(#646b75,#9aa2ad);--line:light-dark(#e3e6ea,#2a2f36);
- --east:#00a08a;--west:#6a4cff;--grace:#ff4f6d;--board:#121417;--tile:#1f2328;--late:#f08c00}
+:root{color-scheme:dark;--bg:#0c0d0f;--panel:#15171a;--tile:#1f2328;--ink:#f1f3f5;--mute:#8d96a1;--line:#262a30;--east:#00b39a;--west:#7b5cff;--grace:#ff4f6d;--ok:#3fd17a;--late:#ffad33}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 button,input{font:inherit}
-button{cursor:pointer;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600}
+button{cursor:pointer;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #333941;background:var(--tile);color:var(--ink);font-weight:600}
 button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--grace);outline-offset:2px}
-.num{font-variant-numeric:tabular-nums}
-.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,32px)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(14px,4vw,32px)}
+.panel{background:var(--panel);border-radius:20px;padding:clamp(14px,2.6vw,24px)}
+/* split-flap tiles */
+.f{display:flex;gap:3px}
+.ch{flex:none;position:relative;width:var(--w);height:calc(var(--w)*1.42);border-radius:calc(var(--w)*.14);background:linear-gradient(#24282e 0 50%,#1c1f24 50%);display:grid;place-items:center;font-size:calc(var(--w)*1.02);font-weight:700;font-stretch:80%;line-height:1;color:var(--ink);box-shadow:inset 0 -1px 0 #0008,0 1px 0 #ffffff0d}
+.ch::after{content:"";position:absolute;left:0;right:0;top:calc(50% - 1px);height:2px;background:#0a0b0c}
+.ch.go{animation:flip .38s ease-out}
+@keyframes flip{0%{transform:perspective(200px) rotateX(85deg);filter:brightness(1.8)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-header{padding:22px 0 14px}
-header .wrap{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
-header h1{margin:0;font-size:clamp(34px,6.5vw,52px);line-height:1.02;font-weight:900;letter-spacing:-.02em}
-header h1 span{color:var(--grace)}
-header p{margin:4px 0 0;color:var(--mute)}
-.live{display:flex;align-items:center;gap:10px;font-weight:600}
-.live i{width:10px;height:10px;border-radius:50%;background:var(--mute)}
-.live.on i{background:#1fbf5c;box-shadow:0 0 0 0 #1fbf5c88;animation:ping 2s infinite}
-@keyframes ping{70%{box-shadow:0 0 0 10px #1fbf5c00}100%{box-shadow:0 0 0 0 #1fbf5c00}}
-#clock{font-size:22px;font-weight:700}
+header{padding:20px 0 16px}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+.title{display:flex;flex-wrap:wrap;gap:8px 14px;--w:clamp(19px,6.2vw,40px)}
+.title .f:first-child .ch{color:var(--grace)}
+.clockwrap{display:flex;align-items:center;gap:12px;--w:clamp(18px,4.4vw,26px)}
+.live{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+.live.on{background:var(--ok);animation:ping 2s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 #3fd17a88}70%{box-shadow:0 0 0 10px #3fd17a00}100%{box-shadow:0 0 0 0 #3fd17a00}}
 #banner{display:none;background:var(--grace);color:#fff;font-weight:600;padding:10px 0}
 </style>
 <header><div class="wrap">
-  <div><h1>Grace's <span>Train</span>Tracks</h1><p id="where">Live from the Amtrak Shore Line</p></div>
-  <div class="live" id="live"><i></i><span id="clock" class="num">--:--</span></div>
+  <h1 class="title" aria-label="Grace's TrainTracks" style="margin:0"><span class="f" id="t1"></span><span class="f" id="t2"></span></h1>
+  <div class="clockwrap"><i class="live" id="live"></i><span class="f" id="clock" aria-label="Time"></span></div>
 </div></header>
 <div id="banner"><div class="wrap" id="bannertxt"></div></div>
 
 <style>
-#hero{background:var(--board);color:#fff;border-radius:24px;padding:clamp(18px,3vw,28px);display:grid;gap:20px;grid-template-columns:minmax(0,auto) minmax(0,1fr);align-items:center;position:relative;overflow:hidden;transition:box-shadow .4s}
+main{display:grid;gap:18px;padding-bottom:40px}
+#hero{display:grid;gap:18px 26px;grid-template-columns:minmax(0,auto) minmax(0,1fr);align-items:center;transition:box-shadow .4s}
 @media(max-width:640px){#hero{grid-template-columns:minmax(0,1fr)}}
-#hero .lbl{font-size:14px;font-weight:600;color:#9aa2ad;margin-bottom:10px}
-.flaps{display:flex;gap:6px;align-items:flex-end}
-.flap{position:relative;width:clamp(58px,13vw,84px);height:clamp(78px,17vw,110px);background:var(--tile);border-radius:12px;display:grid;place-items:center;font-size:clamp(52px,12vw,78px);font-weight:800;line-height:1;box-shadow:inset 0 -2px 0 #0006}
-.flap::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:#0b0d0f}
-.flap.go{animation:flip .45s ease-out}
-@keyframes flip{0%{transform:rotateX(70deg);opacity:.3}100%{transform:none;opacity:1}}
-.unit{font-size:20px;font-weight:700;color:#9aa2ad;margin:0 0 8px 6px}
+.lbl{font-size:13px;font-weight:600;color:var(--mute);margin-bottom:8px}
+.cd{display:flex;align-items:flex-end;gap:8px;--w:clamp(54px,15vw,84px)}
+.cd .f{gap:5px}
+.unit{font-size:20px;font-weight:800;color:var(--mute);margin-bottom:6px}
 #hero h2{margin:0;font-size:clamp(22px,3.4vw,30px);line-height:1.15;font-weight:800}
-#hero .route{font-size:18px;color:#d5dae0;margin-top:4px}
-.meter{margin-top:16px;height:8px;border-radius:4px;background:#2a2f36;position:relative}
-.meter b{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--east);transition:width 1s}
+#hero .route{font-size:17px;color:#cfd4da;margin-top:4px}
+.meter{margin-top:14px;height:6px;border-radius:3px;background:var(--tile);overflow:hidden}
+.meter b{display:block;height:100%;width:0;background:var(--east);transition:width 1s}
 .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.pill{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:#2a2f36;color:#e6e9ec}
-.pill.ok{background:#1fbf5c26;color:#4fe08a}.pill.late{background:#f08c0026;color:#ffb44d}.pill.fast{background:#ff4f6d26;color:#ff8aa0}
-#hero.now{box-shadow:0 0 0 4px var(--grace)}
+.pill{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--tile);color:#e6e9ec}
+.pill.ok{color:var(--ok)}.pill.late{color:var(--late)}.pill.fast{color:#ff8aa0}
+#hero.now{box-shadow:0 0 0 3px var(--grace)}
 #hero.now .lbl{color:var(--grace)}
-#hero.now .flap{background:var(--grace)}
+#hero.now .cd .ch{background:var(--grace);color:#fff}
 </style>
-<main class="wrap" style="display:grid;gap:22px;padding-bottom:40px">
-<section id="hero" aria-live="polite">
-  <div><div class="lbl" id="hlbl">Next train past the house</div><div class="flaps" id="flaps"><div class="flap">–</div><div class="flap">–</div><div class="unit">min</div></div></div>
+<main class="wrap">
+<section class="panel" id="hero" aria-live="polite">
+  <div><div class="lbl" id="hlbl">Next train past the house</div><div class="cd"><span class="f" id="cd"></span><span class="unit" id="cdu">min</span></div></div>
   <div><h2 id="htitle">Reading the signals…</h2><div class="route" id="hroute"></div><div class="meter" id="meter" hidden><b id="meterb"></b></div><div class="meta" id="hmeta"></div></div>
 </section>
 
 <style>
-.sec h3{margin:0 0 4px;font-size:22px;font-weight:800;letter-spacing:-.01em}
-.sec .sub{margin:0 0 12px;color:var(--mute);font-size:14px}
 #diag{width:100%;display:block;overflow:visible}
 #diag text{font-family:Archivo,sans-serif}
 .tg{transition:transform 1s linear}
-.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--mute);margin-top:6px}
-.legend i{display:inline-block;width:22px;height:10px;border-radius:5px;margin-right:6px;vertical-align:middle}
 </style>
-<section class="sec">
-  <h3>The line right now</h3>
-  <p class="sub">Every train between New Haven and Providence, moving live. Stations are evenly spaced, like a subway map.</p>
-  <svg id="diag" height="200" role="img" aria-label="Line diagram of trains between New Haven and Providence"></svg>
-  <div class="legend"><span><i style="background:var(--east)"></i>Heading to Boston</span><span><i style="background:var(--west)"></i>Heading to New York</span><span><i style="background:var(--grace);width:10px"></i>Grace's house</span></div>
-</section>
+<section class="panel" aria-label="Live line diagram, New Haven to Providence"><svg id="diag" height="140"></svg></section>
 
 <style>
-.cols{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
-.dir{border-top:4px solid var(--c);padding-top:10px}
-.dir h3{display:flex;justify-content:space-between;align-items:baseline}
-.dir h3 small{font-size:14px;font-weight:600;color:var(--mute)}
-.tr{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
-.tr .t{font-size:22px;font-weight:800;line-height:1.1}
-.tr .t small{display:block;font-size:13px;font-weight:500;color:var(--mute)}
-.tr .n{font-weight:700}
-.tr .o{color:var(--mute);font-size:14px}
-.tr .s{text-align:end;font-size:13px;font-weight:700}
-.ok{color:#14a44d}.lt{color:var(--late)}
-.passed{opacity:.4}
-.empty{color:var(--mute);padding:12px 0}
+.cols{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))}
+.board{container-type:inline-size}
+.board h3{margin:0 0 12px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.board h3 i{width:22px;height:6px;border-radius:3px;background:var(--c)}
+.rows{--w:clamp(11px,calc((100cqw - 93px)/21),26px)}
+.hd,.row{display:flex;gap:10px}
+.hd{font-size:12px;font-weight:600;color:var(--mute);margin-bottom:6px}
+.hd span{flex:none}
+.row{padding:5px 0;cursor:pointer;flex-wrap:wrap}
+.row .note{flex-basis:100%;font-size:13px;color:var(--mute);padding:3px 0 6px;min-height:22px}
+.row.empty .ch{color:transparent}
+.row.past .ch{color:#5d646d}
+.note .ok{color:var(--ok)}.note .lt{color:var(--late)}.note .ac{color:#ff8aa0}
 </style>
 <div class="cols">
-  <section class="sec dir" style="--c:var(--east)"><h3>To Boston <small>eastbound</small></h3><div id="elist" class="empty">Loading…</div></section>
-  <section class="sec dir" style="--c:var(--west)"><h3>To New York <small>westbound</small></h3><div id="wlist" class="empty">Loading…</div></section>
+  <section class="panel board" style="--c:var(--east)"><h3><i></i>To Boston</h3><div class="rows" id="east"></div></section>
+  <section class="panel board" style="--c:var(--west)"><h3><i></i>To New York</h3><div class="rows" id="west"></div></section>
 </div>
 
 <style>
-.duo{display:grid;gap:22px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.duo{display:grid;gap:18px;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
 @media(max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}}
-#map{height:clamp(320px,52vh,520px);border-radius:18px;border:1px solid var(--line)}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+#map{height:clamp(320px,52vh,520px);border-radius:14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
 .bar span{color:var(--mute);font-size:14px}
-.bar input{flex:1 1 220px;min-height:44px;font-size:16px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px}
-.log{background:var(--card);border-radius:18px;padding:18px}
-.big{font-size:64px;font-weight:900;line-height:1;letter-spacing:-.03em}
-.big span{font-size:18px;font-weight:600;color:var(--mute);letter-spacing:0;margin-left:8px}
-.lg{margin-top:14px;display:grid;gap:2px;max-height:330px;overflow:auto}
-.lg div{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
-.lg b{font-weight:700}
-.tm{display:grid;place-items:center;min-width:44px;height:24px;padding:0 8px;border-radius:12px;color:#fff;font:800 12px Archivo,sans-serif;border:2px solid #fff;box-shadow:0 2px 6px #0004;white-space:nowrap}
+.bar input{flex:1 1 220px;min-height:44px;font-size:16px;padding:0 14px;border-radius:10px;border:1px solid #333941;background:var(--tile);color:var(--ink)}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:32px;color:var(--mute)}
+.log h3{margin:0 0 12px;font-size:15px;font-weight:700}
+.logtop{display:flex;align-items:flex-end;gap:10px;margin-bottom:16px;--w:clamp(40px,10vw,56px)}
+.logtop .f{gap:5px}
+.lg{--w:clamp(11px,calc((100cqw - 20px)/17 - 3px),22px);display:grid;gap:6px;max-height:380px;overflow:auto}
+.lg .row{cursor:default}
+.tm{display:grid;place-items:center;min-width:44px;height:24px;padding:0 8px;border-radius:12px;color:#fff;font:800 12px Archivo,sans-serif;border:2px solid #fff;box-shadow:0 2px 6px #0006;white-space:nowrap}
 .hm{width:22px;height:22px;border-radius:50%;background:var(--grace);border:4px solid #fff;box-shadow:0 0 0 5px #ff4f6d55}
-footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
+.leaflet-container{background:#1c1f24}
+footer{color:var(--mute);font-size:13px;padding-top:6px}
 footer a{color:inherit}
 </style>
 <div class="duo">
-  <section class="sec">
-    <h3>Map</h3>
+  <section class="panel">
     <div id="map"></div>
     <div class="bar"><button id="recenter">Show the house</button><span id="status">Connecting…</span></div>
     <details><summary>Set the house location</summary>
@@ -133,10 +124,9 @@ footer a{color:inherit}
       <form class="bar" id="llform"><input id="ll" placeholder="Paste lat, lon (from Google Maps)" aria-label="Latitude, longitude"><button type="submit">Set</button></form>
     </details>
   </section>
-  <section class="sec log">
-    <h3>Grace's logbook</h3>
-    <p class="sub">Trains that went by today while the board was open.</p>
-    <div class="big num" id="count">0<span>trains</span></div>
+  <section class="panel board log">
+    <h3>Grace's logbook · today</h3>
+    <div class="logtop"><span class="f" id="count"></span><span class="unit" id="countu">trains</span></div>
     <div class="lg" id="lg"></div>
   </section>
 </div>
@@ -155,13 +145,27 @@ const ST={
  RTE:[42.2104,-71.1475,215.6,'Route 128'],BBY:[42.3473,-71.0754,228.3,'Back Bay'],BOS:[42.3519,-71.0552,229.4,'Boston']};
 const LINE=Object.values(ST).sort((a,b)=>a[2]-b[2]);
 const DIAG=['NHV','OSB','NLC','MYS','WLY','KIN','PVD'];
+const SHORT={BOS:'BOSTON',BBY:'BOSTON',NYP:'NEW YORK',WAS:'WASH DC',PHL:'PHILLY',NPN:'NEWPORT',NFK:'NORFOLK',RVR:'RICHMOND',RGH:'RALEIGH',HAR:'HARRSBRG',SPG:'SPRNGFLD',PVD:'PROVIDNC',NHV:'NEW HAVEN',BAL:'BALTIMRE',RNK:'ROANOKE',LYH:'LYNCHBRG'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const first=(...v)=>v.find(x=>Number.isFinite(x));
 const ms=s=>s?new Date(s).getTime():NaN;
 const hhmm=t=>new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+const hm=t=>{const d=new Date(t);let h=d.getHours()%12||12;return`${h}:${String(d.getMinutes()).padStart(2,'0')}`};
 const today=()=>{const d=new Date();return`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`};
 const isAcela=t=>/acela/i.test(t.routeName);
+const short=(code,name)=>(SHORT[code]||String(name||code||'').toUpperCase()).slice(0,8);
+
+// split-flap writer: only changed tiles flip
+function tiles(el,str,n,right){
+  str=String(str??'').toUpperCase();
+  if(n==null)n=str.length;
+  str=right?str.padStart(n).slice(-n):str.padEnd(n).slice(0,n);
+  while(el.children.length<n){const s=document.createElement('span');s.className='ch';s.textContent='\u00a0';el.appendChild(s)}
+  while(el.children.length>n)el.lastChild.remove();
+  [...str].forEach((c,i)=>{const s=el.children[i],v=c===' '?'\u00a0':c;if(s.textContent!==v){s.textContent=v;s.classList.remove('go');void s.offsetWidth;s.classList.add('go')}});
+}
+tiles($('t1'),"GRACE'S");tiles($('t2'),'TRAINTRACKS');
 
 let home={lat:41.3543,lon:-72.0932};
 try{const h=JSON.parse(localStorage.getItem('necHome'));if(h&&h.lat)home=h}catch(e){}
@@ -260,24 +264,25 @@ function xOf(mp){
 const TY=96;
 function buildDiag(){
   W=svg.clientWidth||600;
-  let pad=Math.max(34,Math.min(56,W*.07)),padR=pad;
+  let pad=Math.max(30,Math.min(52,W*.06)),padR=pad;
   const list=DIAG.map(c=>({mp:ST[c][2],name:ST[c][3]}));
   if(HP.mp>ST.NHV[2]&&HP.mp<ST.PVD[2]&&HP.dist<8)list.push({mp:HP.mp,name:"Grace's house",home:true});
   list.sort((a,b)=>a.mp-b.mp);
-  let step=(W-2*pad)/(list.length-1);const rot=step<96;if(rot){padR=66;step=(W-pad-padR)/(list.length-1)}
+  let step=(W-2*pad)/(list.length-1);const rot=step<96;
+  if(rot){padR=62;step=(W-pad-padR)/(list.length-1)}
   stops=list.map((s,i)=>({...s,x:pad+i*step}));
   svg.innerHTML='';for(const k in gEls)delete gEls[k];
-  const H=rot?200:140;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
-  el('rect',{x:stops[0].x-14,y:TY-5,width:stops.at(-1).x-stops[0].x+28,height:10,rx:5,fill:'var(--ink)'},svg);
-  el('path',{d:`M${stops[0].x-30} ${TY}l12-9v18z`,fill:'var(--west)'},svg);
-  el('path',{d:`M${stops.at(-1).x+30} ${TY}l-12-9v18z`,fill:'var(--east)'},svg);
+  const H=rot?196:136;svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
+  el('rect',{x:stops[0].x-14,y:TY-5,width:stops.at(-1).x-stops[0].x+28,height:10,rx:5,fill:'#e6e9ec'},svg);
+  el('path',{d:`M${stops[0].x-28} ${TY}l11-8v16z`,fill:'var(--west)'},svg);
+  el('path',{d:`M${stops.at(-1).x+28} ${TY}l-11-8v16z`,fill:'var(--east)'},svg);
   for(const s of stops){
     if(s.home){
-      el('circle',{cx:s.x,cy:TY,r:16,fill:'var(--grace)',opacity:.22},svg);
-      el('circle',{cx:s.x,cy:TY,r:9,fill:'var(--grace)',stroke:'var(--bg)','stroke-width':3},svg);
-    }else el('circle',{cx:s.x,cy:TY,r:7,fill:'var(--bg)',stroke:'var(--ink)','stroke-width':3.5},svg);
-    const t=el('text',{x:s.x,y:TY+38,'font-size':13,'font-weight':s.home?800:600,fill:s.home?'var(--grace)':'var(--mute)','text-anchor':rot?'start':'middle'},svg);
-    if(rot){t.setAttribute('x',s.x-3);t.setAttribute('y',TY+34);t.setAttribute('transform',`rotate(40 ${s.x-3} ${TY+34})`)}
+      el('circle',{cx:s.x,cy:TY,r:16,fill:'var(--grace)',opacity:.25},svg);
+      el('circle',{cx:s.x,cy:TY,r:9,fill:'var(--grace)',stroke:'var(--panel)','stroke-width':3},svg);
+    }else el('circle',{cx:s.x,cy:TY,r:7,fill:'var(--panel)',stroke:'#e6e9ec','stroke-width':3.5},svg);
+    const t=el('text',{x:s.x,y:TY+36,'font-size':13,'font-weight':s.home?800:600,fill:s.home?'var(--grace)':'var(--mute)','text-anchor':rot?'start':'middle'},svg);
+    if(rot){t.setAttribute('x',s.x-3);t.setAttribute('y',TY+32);t.setAttribute('transform',`rotate(40 ${s.x-3} ${TY+32})`)}
     t.textContent=s.name;
   }
   el('g',{id:'trainsE'},svg);el('g',{id:'trainsW'},svg);
@@ -320,14 +325,47 @@ function drawTrains(){
 }
 new ResizeObserver(()=>{if(Math.abs((svg.clientWidth||0)-W)>2){buildDiag();drawTrains()}}).observe(svg);
 
+// ---------- departure boards
+const NROWS=5;
+function makeBoard(id){
+  const b=$(id);
+  b.innerHTML=`<div class="hd"><span style="width:calc(var(--w)*5 + 12px)">Time</span><span style="width:calc(var(--w)*4 + 9px)">Train</span><span style="width:calc(var(--w)*8 + 21px)">Going to</span><span>In</span></div>`+
+    Array.from({length:NROWS},()=>`<div class="row empty"><span class="f c1"></span><span class="f c2"></span><span class="f c3"></span><span class="f c4"></span><div class="note"></div></div>`).join('');
+  for(const r of b.querySelectorAll('.row')){tiles(r.querySelector('.c1'),'',5);tiles(r.querySelector('.c2'),'',4);tiles(r.querySelector('.c3'),'',8);tiles(r.querySelector('.c4'),'',4);
+    r.addEventListener('click',()=>r.dataset.id&&focusTrain(r.dataset.id))}
+}
+makeBoard('east');makeBoard('west');
+function inText(eta){const m=Math.round((eta-Date.now())/6e4);if(m<0)return'GONE';if(m<1)return'NOW';if(m<100)return m+'M';return Math.floor(m/60)+'H'}
+function late(p){if(!Number.isFinite(p.sch))return null;return Math.round((p.eta-p.sch)/6e4)}
+function fillBoard(id,list){
+  const rows=$(id).querySelectorAll('.row');
+  rows.forEach((r,i)=>{
+    const p=list[i];
+    if(!p){r.className='row empty';r.dataset.id='';['c1','c2','c3','c4'].forEach((c,j)=>tiles(r.querySelector('.'+c),'',[5,4,8,4][j]));r.querySelector('.note').textContent=i===0?'No trains in the next 4 hours':'';return}
+    const t=p.tr,L2=late(p);
+    r.className='row'+(p.eta<Date.now()?' past':'');r.dataset.id=t.trainID;
+    tiles(r.querySelector('.c1'),hm(p.eta),5,true);
+    tiles(r.querySelector('.c2'),t.trainNum,4,true);
+    tiles(r.querySelector('.c3'),short(t.destCode,t.destName),8);
+    tiles(r.querySelector('.c4'),inText(p.eta),4,true);
+    const st=L2==null?'':L2<=2?'<span class="ok">On time</span>':`<span class="lt">${L2} min late</span>`;
+    const note=`${isAcela(t)?'<span class="ac">Acela</span>':esc(t.routeName)} from ${esc(t.origName)}${st?' · '+st:''}`;
+    if(r.querySelector('.note').innerHTML!==note)r.querySelector('.note').innerHTML=note;
+  });
+}
+
 // ---------- logbook
 let log={day:today(),items:[]};
 try{const s=JSON.parse(localStorage.getItem('graceLog'));if(s&&s.day===today())log=s}catch(e){}
 function drawLog(){
   if(log.day!==today())log={day:today(),items:[]};
-  $('count').innerHTML=`${log.items.length}<span>${log.items.length===1?'train':'trains'}</span>`;
-  $('lg').innerHTML=log.items.length?log.items.slice().reverse().map(i=>`<div><b class="num">${hhmm(i.at)}</b><span><b>${esc(i.num)}</b> ${esc(i.route)} to ${esc(i.to)}</span></div>`).join('')
-    :'<div style="grid-template-columns:1fr;color:var(--mute)">Nothing yet. Keep the board open and every train that passes gets logged.</div>';
+  tiles($('count'),String(log.items.length),Math.max(2,String(log.items.length).length),true);
+  $('countu').textContent=log.items.length===1?'train':'trains';
+  const lg=$('lg'),items=log.items.slice().reverse();
+  const n=Math.max(3,items.length);
+  while(lg.children.length<n){const r=document.createElement('div');r.className='row empty';r.innerHTML='<span class="f c1"></span><span class="f c2"></span><span class="f c3"></span>';lg.appendChild(r)}
+  [...lg.children].forEach((r,i)=>{const it=items[i];r.className='row'+(it?'':' empty');
+    tiles(r.querySelector('.c1'),it?hm(it.at):'',5,true);tiles(r.querySelector('.c2'),it?it.num:'',4,true);tiles(r.querySelector('.c3'),it?it.to:'',8)});
 }
 
 // ---------- data + render
@@ -336,44 +374,27 @@ function compute(){
   passes=trains.map(passFor).filter(Boolean).filter(p=>['Active','Predeparture'].includes(p.tr.trainState)||p.eta>Date.now()-6e4);
   passes.sort((x,y)=>x.eta-y.eta);
 }
-function mins(eta){return Math.round((eta-Date.now())/6e4)}
-function cdText(eta){const m=mins(eta);if(m<0)return`${-m}m ago`;if(m<1)return'Now';if(m<60)return`${m} min`;return`${Math.floor(m/60)}h ${m%60}m`}
-function late(p){if(!Number.isFinite(p.sch))return null;return Math.round((p.eta-p.sch)/6e4)}
-function row(p){
-  const t=p.tr,m=mins(p.eta),L2=late(p);
-  const st=L2==null?'':L2<=2?'<span class="ok">On time</span>':`<span class="lt">${L2} min late</span>`;
-  return`<div class="tr ${m<0?'passed':''}" data-id="${esc(t.trainID)}"><div class="t num">${cdText(p.eta)}<small>${hhmm(p.eta)}</small></div>
-  <div><div class="n">${esc(t.trainNum)} · ${isAcela(t)?'Acela':esc(t.routeName)}</div><div class="o">${esc(t.origName)} → ${esc(t.destName)}</div></div><div class="s">${st}</div></div>`;
-}
-let lastFlap='';
-function setFlaps(val,unit){
-  const key=val+'|'+unit;if(key===lastFlap)return;lastFlap=key;
-  $('flaps').innerHTML=String(val).split('').map(c=>`<div class="flap go num">${esc(c)}</div>`).join('')+(unit?`<div class="unit">${esc(unit)}</div>`:'');
-}
 function render(){
-  $('clock').textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  const d=new Date();tiles($('clock'),hm(d),5,true);
   drawLog();drawTrains();
   if(!lastOk)return;
   const now=Date.now();
   const vis=passes.filter(p=>p.eta>now-3*6e4&&p.eta<now+4*3.6e6);
   let added=false;
   for(const p of vis)if(p.eta<=now&&p.tr.trainState==='Active'&&!log.items.some(i=>i.id===p.tr.trainID)){
-    log.items.push({id:p.tr.trainID,num:p.tr.trainNum,route:isAcela(p.tr)?'Acela':'Regional',to:p.dir>0?'Boston':'New York',at:p.eta});added=true}
+    log.items.push({id:p.tr.trainID,num:p.tr.trainNum,to:p.dir>0?'BOSTON':'NEW YORK',at:p.eta});added=true}
   if(added){try{localStorage.setItem('graceLog',JSON.stringify(log))}catch(_){}drawLog()}
-  for(const [d,id] of [[1,'elist'],[-1,'wlist']]){
-    const L2=vis.filter(p=>p.dir===d).slice(0,5);
-    $(id).className=L2.length?'':'empty';
-    $(id).innerHTML=L2.length?L2.map(row).join(''):'No trains in the next 4 hours.';
-  }
-  $('where').textContent=HP.dist>5?`Set the house location under the map (this spot is ${HP.dist.toFixed(0)} km from the tracks)`:'Live from the Amtrak Shore Line';
+  fillBoard('east',vis.filter(p=>p.dir>0).slice(0,NROWS));
+  fillBoard('west',vis.filter(p=>p.dir<0).slice(0,NROWS));
   const nx=vis.find(p=>p.eta>=now-6e4),hero=$('hero');
-  if(!nx){hero.classList.remove('now');setFlaps('0','');$('htitle').textContent='All quiet on the line';$('hroute').textContent='No trains due in the next 4 hours.';$('hmeta').innerHTML='';$('meter').hidden=true;return}
+  if(HP.dist>5)$('status').textContent=`The house spot is ${HP.dist.toFixed(0)} km from the tracks: set it below.`;
+  if(!nx){hero.classList.remove('now');tiles($('cd'),'--',2);$('cdu').textContent='';$('htitle').textContent='All quiet on the line';$('hroute').textContent='No trains due in the next 4 hours.';$('hmeta').innerHTML='';$('meter').hidden=true;return}
   const t=nx.tr,m=(nx.eta-now)/6e4,soon=m<=1.5;
   hero.classList.toggle('now',soon);
   $('hlbl').textContent=soon?'Look out the window!':'Next train past the house';
-  if(soon)setFlaps('Now','');
-  else if(m<60)setFlaps(String(Math.max(1,Math.round(m))).padStart(2,'0'),'min');
-  else setFlaps(`${Math.floor(m/60)}:${String(Math.round(m%60)%60).padStart(2,'0')}`,'hr');
+  if(soon){tiles($('cd'),'NOW',3);$('cdu').textContent=''}
+  else if(m<60){tiles($('cd'),String(Math.max(1,Math.round(m))).padStart(2,'0'),2);$('cdu').textContent='min'}
+  else{const r=Math.round(m);tiles($('cd'),`${Math.floor(r/60)}:${String(r%60).padStart(2,'0')}`,4);$('cdu').textContent='hr'}
   $('htitle').textContent=`${isAcela(t)?'Acela':'Northeast Regional'} ${t.trainNum} to ${nx.dir>0?'Boston':'New York'}`;
   $('hroute').textContent=`${t.origName} → ${t.destName} · passing at ${hhmm(nx.eta)}`;
   const L2=late(nx),chips=[];
@@ -383,7 +404,7 @@ function render(){
   if(t.trainState==='Active'&&+t.velocity>1)chips.push(`<span class="pill">${Math.round(+t.velocity)} mph</span>`);
   if(t.trainState==='Predeparture')chips.push(`<span class="pill">Still at ${esc(t.origName)}</span>`);
   else if(!nx.between)chips.push(`<span class="pill">Next stop ${esc(t.eventName||'')}</span>`);
-  $('hmeta').innerHTML=chips.join('');
+  const mh=chips.join('');if($('hmeta').innerHTML!==mh)$('hmeta').innerHTML=mh;
   const mb=$('meter');
   if(nx.between&&nx.dist!=null){
     const done=Math.max(0,Math.min(1,1-nx.dist/Math.max(Math.abs(HP.mp-nx.ma),.5)));
@@ -408,23 +429,23 @@ function focusTrain(id){
   if(m){map.setView(m.getLatLng(),12);m.openPopup();$('map').scrollIntoView({behavior:'smooth',block:'center'})}
   else $('status').textContent="That train hasn't left its first station yet.";
 }
-document.addEventListener('click',e=>{const r=e.target.closest('.tr');if(r)focusTrain(r.dataset.id)});
 async function load(){
   try{
     const r=await fetch(API,{cache:'no-store'});
     if(!r.ok)throw new Error('HTTP '+r.status);
     const d=await r.json();
     trains=Object.values(d).flat().filter(t=>t&&(t.provider||'Amtrak')==='Amtrak');
-    lastOk=Date.now();compute();updatePositions();drawMap();render();
-    $('banner').style.display='none';$('live').classList.add('on');
+    lastOk=Date.now();compute();updatePositions();drawMap();
     $('status').textContent=`Updated ${hhmm(lastOk)} · ${Object.keys(pos).length} trains on the line`;
+    render();
+    $('banner').style.display='none';$('live').classList.add('on');
   }catch(err){
     $('live').classList.remove('on');
     $('banner').style.display='block';
     $('bannertxt').textContent=`Can't reach the train feed (${err.message}). Retrying every 30 seconds.`+(lastOk?` Showing trains from ${hhmm(lastOk)}.`:'');
   }
 }
-buildDiag();drawLog();load();setInterval(load,30000);setInterval(render,1000);
+buildDiag();drawLog();render();load();setInterval(load,30000);setInterval(render,1000);
 }
 </script>
 </body>
