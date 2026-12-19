@@ -6,6 +6,8 @@ passes the house), with their times there and at New Haven, plus the service cal
 import csv, io, json, sys, zipfile, urllib.request, datetime
 
 URLS = [sys.argv[1]] if len(sys.argv) > 1 else [
+    # CTDOT's developer page points to Amtrak's national GTFS for Shore Line East (Amtrak operates it)
+    "https://content.amtrak.com/content/gtfs/GTFS.zip",
     "https://ctrides.com/slegtfs.zip",
     "http://ctrides.com/slegtfs.zip",
     "https://www.shorelineeast.com/google_transit.zip",
@@ -47,11 +49,22 @@ def key(name):
     if "new haven" in n and "state" not in n: return "NHV"
     return None
 
-stops = {s["stop_id"]: key(s.get("stop_name", "")) for s in rd("stops.txt")}
-log("stops:", [(s["stop_id"], s.get("stop_name")) for s in rd("stops.txt")][:40])
-log("routes:", [(r["route_id"], r.get("route_type"), r.get("route_short_name"), r.get("route_long_name")) for r in rd("routes.txt")])
-rail = {r["route_id"] for r in rd("routes.txt") if r.get("route_type", "").strip() in ("2", "100", "106")}
-trips = {t["trip_id"]: t for t in rd("trips.txt") if not rail or t["route_id"] in rail}
+stops = {s["stop_id"]: (s["stop_id"] if s["stop_id"] in ("NLC", "OSB", "NHV") else key(s.get("stop_name", ""))) for s in rd("stops.txt")}
+log("keyed stops:", {k: v for k, v in stops.items() if v})
+agencies = rd("agency.txt")
+log("agencies:", [(a.get("agency_id"), a.get("agency_name")) for a in agencies])
+sle_ag = {a.get("agency_id", "") for a in agencies if any(w in (a.get("agency_name", "") + a.get("agency_url", "")).lower() for w in ("shore line", "shoreline", "ctrail"))}
+routes = rd("routes.txt")
+def is_sle(r):
+    name = (r.get("route_long_name", "") + " " + r.get("route_short_name", "")).lower()
+    if "shore line east" in name or "shoreline east" in name: return True
+    if len(agencies) <= 1: return True  # an SLE-only feed
+    return bool(sle_ag) and r.get("agency_id", "") in sle_ag
+rail = {r["route_id"] for r in routes if is_sle(r) and r.get("route_type", "2").strip() in ("2", "100", "106", "")}
+log("SLE rail routes:", [(r["route_id"], r.get("route_long_name")) for r in routes if r["route_id"] in rail])
+if not rail:
+    sys.exit("No Shore Line East routes in this feed")
+trips = {t["trip_id"]: t for t in rd("trips.txt") if t["route_id"] in rail}
 
 times = {}
 for st in rd("stop_times.txt"):

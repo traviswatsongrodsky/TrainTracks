@@ -406,7 +406,7 @@ function sleRuns(){ // today's + neighbouring days' trips with absolute times
   for(const off of[-1,0,1]){
     const day=new Date();day.setDate(day.getDate()+off);
     for(const t of SLE.trips){
-      if(!runsOn(t.sv,day))continue;
+      if(!runsOn(t.sv,day)||trains.some(x=>String(x.trainNum)===String(t.n)))continue; // skip if Amtrak's live feed already has it
       const pts=Object.entries(t.t).map(([k,v])=>({mp:ST[k][2],at:gt(day,v),k})).sort((a,b)=>a.at-b.at);
       out.push({id:`SLE${t.n}-${ymdOf(day)}`,n:t.n,dir:t.dir,pts});
     }
