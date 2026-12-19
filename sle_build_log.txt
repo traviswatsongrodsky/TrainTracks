@@ -5,5 +5,34 @@ agencies: [('1228', 'Temporary Amtrak Chartered Vehicle'), ('147', 'Roadrunner S
 SLE rail routes: [('42948', 'Commuter Rail')]
 trips kept: 98 of 108 trips with keyed stops: 108
 Wrote sle.json: 98 trips, 5 service patterns
-NE Regional shapes: 27
-No NEC shape found
+NE Regional shapes: 32
+shape 84 1343 pts; km to NLC 0.03, KIN 1.90
+shape 90 1341 pts; km to NLC 0.03, KIN 1.90
+shape 158 22 pts; km to NLC 172.97, KIN 222.30
+shape 237 24 pts; km to NLC 172.97, KIN 222.30
+shape 258 901 pts; km to NLC 61.54, KIN 100.27
+shape 259 901 pts; km to NLC 61.54, KIN 100.27
+shape 260 1341 pts; km to NLC 0.03, KIN 1.90
+shape 264 1341 pts; km to NLC 0.03, KIN 1.90
+shape 267 24 pts; km to NLC 172.97, KIN 222.30
+shape 282 1321 pts; km to NLC 0.03, KIN 1.90
+shape 324 1342 pts; km to NLC 0.03, KIN 1.90
+shape 325 1306 pts; km to NLC 0.03, KIN 1.90
+shape 326 24 pts; km to NLC 172.97, KIN 222.30
+shape 327 1342 pts; km to NLC 0.03, KIN 1.90
+shape 328 25 pts; km to NLC 172.90, KIN 222.22
+shape 344 1340 pts; km to NLC 0.03, KIN 1.82
+shape 343 1340 pts; km to NLC 0.03, KIN 1.82
+shape 340 24 pts; km to NLC 172.97, KIN 222.30
+shape 339 24 pts; km to NLC 172.97, KIN 222.30
+shape 349 25 pts; km to NLC 172.97, KIN 222.30
+shape 356 1341 pts; km to NLC 0.03, KIN 1.90
+shape 355 1341 pts; km to NLC 0.03, KIN 1.90
+shape 346 901 pts; km to NLC 61.54, KIN 100.27
+shape 381 23 pts; km to NLC 172.90, KIN 222.22
+shape 342 1341 pts; km to NLC 0.03, KIN 1.90
+shape 341 1341 pts; km to NLC 0.03, KIN 1.90
+shape 388 24 pts; km to NLC 172.97, KIN 222.30
+shape 389 24 pts; km to NLC 172.97, KIN 222.30
+shape 391 901 pts; km to NLC 61.54, KIN 100.27
+Wrote nec_shape.json: 1299 points
