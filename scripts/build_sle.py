@@ -121,7 +121,7 @@ try:
         la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
         h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
         return 2 * R * math.asin(math.sqrt(h))
-    ner = {r["route_id"] for r in routes if "northeast regional" in (r.get("route_long_name", "") or "").lower()}
+    ner = {r["route_id"] for r in routes if any(w in (r.get("route_long_name", "") or "").lower() for w in ("northeast regional", "acela"))}
     cand = {t["shape_id"] for t in rd("trips.txt") if t["route_id"] in ner and t.get("shape_id")}
     log("NE Regional shapes:", len(cand))
     pts = {}
@@ -136,7 +136,8 @@ try:
     for sid, p in pts.items():
         p.sort()
         ll = [(a, b) for _, a, b in p]
-        if min(hav(NLC, q) for q in ll) > 0.6 or min(hav(KIN, q) for q in ll) > 0.6: continue
+        log("shape", sid, len(ll), "pts; km to NLC %.2f, KIN %.2f" % (min(hav(NLC, q) for q in ll), min(hav(KIN, q) for q in ll)))
+        if min(hav(NLC, q) for q in ll) > 2.0 or min(hav(KIN, q) for q in ll) > 2.0: continue
         if best is None or len(ll) > len(best): best = ll
     if best:
         if hav(best[-1], NYP) < hav(best[0], NYP): best.reverse()   # run New York -> Boston
