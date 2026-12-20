@@ -150,3 +150,36 @@ try:
         log("No NEC shape found")
 except Exception as e:
     log("shape step failed:", repr(e)[:300])
+
+# ---------- daily train counts past the house (between Old Saybrook and New London)
+try:
+    W = {"NYP","NRO","STM","BRP","NHV","STS","OSB","WAS","BAL","PHL","TRE","NWK","MET","WIL","BWI","NCR","ABE","NHV","NLC","MYS","WLY","KIN","PVD","RTE","BBY","BOS"}
+    west = {"WAS","BAL","BWI","NCR","WIL","PHL","TRE","MET","NWK","EWR","NYP","NRO","STM","BRP","NHV","STS","OSB"}
+    east = {"NLC","MYS","WLY","KIN","PVD","RTE","BBY","BOS"}
+    rmap = {r["route_id"]: r for r in routes}
+    alltrips = {t["trip_id"]: t for t in rd("trips.txt")}
+    seen = {}
+    for st in rd("stop_times.txt"):
+        sid = st["stop_id"]
+        if sid in west or sid in east:
+            seen.setdefault(st["trip_id"], set()).add("w" if sid in west else "e")
+    through = [tid for tid, s in seen.items() if s == {"w", "e"}]
+    cal = {c["service_id"]: c for c in rd("calendar.txt")}
+    def runs(sv, d):
+        c = cal.get(sv)
+        if not c: return False
+        y = d.strftime("%Y%m%d")
+        day = ("monday","tuesday","wednesday","thursday","friday","saturday","sunday")[d.weekday()]
+        return c[day] == "1" and c["start_date"] <= y <= c["end_date"]
+    for d in [datetime.date(2026, 12, 19), datetime.date(2026, 12, 20), datetime.date(2027, 1, 13), datetime.date(2027, 1, 16), datetime.date(2027, 1, 17)]:
+        cnt = {}
+        for tid in through:
+            t = alltrips[tid]
+            if not runs(t["service_id"], d): continue
+            r = rmap.get(t["route_id"], {})
+            name = r.get("route_long_name") or r.get("route_short_name") or "?"
+            if r.get("route_type", "2") not in ("2", "100", "106", ""): continue
+            cnt[name] = cnt.get(name, 0) + 1
+        log("COUNT", d.isoformat(), d.strftime("%a"), sum(cnt.values()), cnt)
+except Exception as e:
+    log("count step failed:", repr(e)[:300])
