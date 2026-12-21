@@ -1,4 +1,4 @@
-https://content.amtrak.com/content/gtfs/GTFS.zip -> 200 application/zip 18814097 bytes
+https://content.amtrak.com/content/gtfs/GTFS.zip -> 200 application/zip 19690847 bytes
 zip files: ['agency.txt', 'calendar.txt', 'feed_info.txt', 'routes.txt', 'shapes.txt', 'stops.txt', 'stop_times.txt', 'trips.txt']
 keyed stops: {'NHV': 'NHV', 'NLC': 'NLC', 'OSB': 'OSB'}
 agencies: [('1228', 'Temporary Amtrak Chartered Vehicle'), ('147', 'Roadrunner Shuttle'), ('157', 'Via Rail Canada'), ('1202', 'Route 66 Express'), ('1207', 'Alvand Transportation'), ('28', 'Amtrak Chartered Vehicle'), ('43', 'Arrow Trailways'), ('1213', 'Vegas Airporter'), ('117', 'Executive Transportation'), ('162', 'Stagecoach Express'), ('174', 'Amtrak Chartered Motorcoach'), ('178', 'The Lift'), ('1220', 'Beeline Express'), ('1227', 'Coach Usa'), ('1230', 'Shore Line East'), ('51', 'Amtrak'), ('1232', 'Amtrak Chartered Vehicle'), ('1233', 'Sunway Charters'), ('1238', 'MARC'), ('1239', 'FLIX'), ('1240', 'CLAS'), ('1241', 'AVLN')]
@@ -36,7 +36,7 @@ shape 388 24 pts; km to NLC 172.97, KIN 222.30
 shape 389 24 pts; km to NLC 172.97, KIN 222.30
 shape 391 901 pts; km to NLC 61.54, KIN 100.27
 Wrote nec_shape.json: 1299 points
-COUNT 2026-12-19 Sat 50 {'Northeast Regional': 20, 'Acela': 14, 'Commuter Rail': 16}
+COUNT 2026-12-19 Sat 0 {}
 COUNT 2026-12-20 Sun 50 {'Northeast Regional': 20, 'Acela': 14, 'Commuter Rail': 16}
 COUNT 2027-01-13 Wed 58 {'Northeast Regional': 20, 'Acela': 16, 'Commuter Rail': 22}
 COUNT 2027-01-16 Sat 50 {'Northeast Regional': 20, 'Acela': 14, 'Commuter Rail': 16}
