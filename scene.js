@@ -107,9 +107,9 @@ void main(){
 }
 `;
 const SKIES = {
-  Day: { vars: { '--s1': '#425f99', '--onsky': '#0b1a2c' }, scrim: 'linear-gradient(100deg,rgba(214,234,246,.34),transparent 62%)', im: { scene: 'img/scene-day.webp', plate: 'img/plate-day.jpg', loco: 'img/loco-day.webp', car: 'img/car-day.webp', cafe: 'img/cafe-day.webp' } },
-  Dusk: { vars: { '--s1': '#516d8c', '--onsky': '#fff7ea' }, scrim: 'radial-gradient(ellipse 46% 30% at 53% 28%,rgba(24,20,54,.56),rgba(24,20,54,.44) 45%,transparent 76%)', im: { scene: 'img/scene-dusk.webp', plate: 'img/plate-dusk.jpg', loco: 'img/loco-dusk.webp', car: 'img/car-dusk.webp', cafe: 'img/cafe-dusk.webp' } },
-  Night: { vars: { '--s1': '#060a13', '--onsky': '#f6f3ea' }, scrim: 'none', im: { scene: 'img/scene-night.webp', plate: 'img/plate-night.jpg', loco: 'img/loco-night.webp', car: 'img/car-night.webp', cafe: 'img/cafe-night.webp' } } };
+  Day: { vars: { '--s1': '#425f99', '--onsky': '#ffffff', '--tsh': '0 1px 2px rgba(8,24,54,.45),0 0 18px rgba(8,24,54,.4)' }, scrim: 'linear-gradient(rgba(16,48,104,.5),rgba(16,48,104,.5) calc(100% - max(clamp(296px,31.6vw,404px),27vw) - 110px),rgba(16,48,104,.3) calc(100% - max(clamp(296px,31.6vw,404px),27vw)),transparent calc(100% - max(clamp(296px,31.6vw,404px),27vw) + 70px))', im: { scene: 'img/scene-day.webp', plate: 'img/plate-day.jpg', loco: 'img/loco-day.webp', car: 'img/car-day.webp', cafe: 'img/cafe-day.webp' } },
+  Dusk: { vars: { '--s1': '#516d8c', '--onsky': '#fff7ea', '--tsh': 'none' }, scrim: 'radial-gradient(ellipse 46% 30% at 53% 28%,rgba(24,20,54,.56),rgba(24,20,54,.44) 45%,transparent 76%)', im: { scene: 'img/scene-dusk.webp', plate: 'img/plate-dusk.jpg', loco: 'img/loco-dusk.webp', car: 'img/car-dusk.webp', cafe: 'img/cafe-dusk.webp' } },
+  Night: { vars: { '--s1': '#060a13', '--onsky': '#f6f3ea', '--tsh': 'none' }, scrim: 'none', im: { scene: 'img/scene-night.webp', plate: 'img/plate-night.jpg', loco: 'img/loco-night.webp', car: 'img/car-night.webp', cafe: 'img/cafe-night.webp' } } };
 const SEA = `precision highp float;
 uniform vec2 R;uniform float T,S,CX,M;uniform sampler2D LUT;
 const float F=1100.,HOR=330.,H=20.5;

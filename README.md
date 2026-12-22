@@ -9,3 +9,4 @@ Live dashboard of Amtrak Northeast Corridor trains approaching a chosen spot on 
 - **Preview arrival** runs the next train through the view early; it changes nothing on the board. Add `?sky=day`, `?sky=dusk` or `?sky=night` to the address to see a particular sky.
 - Without WebGL the water is still and the train is drawn from side views; with reduced motion turned on, trains appear without moving.
 - Building outlines in the view © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), heights and aerials from [CT ECO](https://cteco.uconn.edu), skies and materials from [Poly Haven](https://polyhaven.com) (CC0).
+- `scripts/retouch_town.py` is the finishing pass on the town (house colours, grass, trees, haze). It has already been applied to `img/scene-*.webp`; run it only on fresh, untouched renders.
