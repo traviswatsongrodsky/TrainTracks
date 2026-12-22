@@ -171,6 +171,7 @@ footer p{margin:0 0 8px;max-width:95ch}footer a{color:inherit}
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="scene.js"></script>
+<script src="life.js"></script>
 <script>
 {
 const API='https://api-v3.amtraker.com/v3/trains';
@@ -505,7 +506,7 @@ function render(){
   const mh=facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');if($('hmeta').innerHTML!==mh)$('hmeta').innerHTML=mh;
 }
 // ---------- the view: sky by the sun, and a train whenever one really passes
-const view=new NianticScene($('hero'));
+const view=new NianticScene($('hero'));view.life=new SceneLife(view); // drawbridge, boats and birds
 function sunUp(t){ // degrees above the horizon at the house
   const r=Math.PI/180,d=t/864e5-10957.5,g=(357.529+.98560028*d)*r,q=280.459+.98564736*d,L=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*r,e=23.439*r;
   const dec=Math.asin(Math.sin(e)*Math.sin(L)),ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),h=(280.4606+360.9856473*d+home.lon)*r-ra;
@@ -516,17 +517,24 @@ function sky(){const a=asked?0:sunUp(Date.now());view.setSky(asked||(a>7?'Day':a
 const kindOf=t=>t.sle?'sle':isAcela(t)?'acela':'regional';
 const ran=new Set();
 function watch(list,now){ // start each run early enough that the front reaches the window at the estimated time
+  const todo=list.filter(p=>!ran.has(p.tr.trainID)&&(p.sle||p.tr.trainState==='Active')&&p.eta-now>=-6e4);
+  view.due=todo.length?Math.min(...todo.map(p=>p.eta-view.lead(p.dir)*1e3)):null; // the bridge comes down ahead of this
   if(view.busy||document.hidden||!view.ready)return;
-  for(const p of list){
-    const id=p.tr.trainID,wait=p.eta-now;
-    if(ran.has(id)||!(p.sle||p.tr.trainState==='Active')||wait>view.lead(p.dir)*1e3||wait<-6e4)continue;
+  for(const p of todo){
+    const id=p.tr.trainID;
+    if(p.eta-now>view.lead(p.dir)*1e3)continue;
     if(view.run(p.dir,kindOf(p.tr))){ran.add(id);return}
   }
 }
 $('preview').onclick=()=>{ // the next train due, right now; nothing on the board changes
-  const nx=passes.find(p=>p.eta>Date.now());
-  if(!view.run(nx?nx.dir:1,nx?kindOf(nx.tr):'regional'))return;
-  const b=$('preview');b.disabled=true;const w=setInterval(()=>{if(!view.busy){clearInterval(w);b.disabled=false}},400);
+  if(!view.sea)return;
+  const nx=passes.find(p=>p.eta>Date.now()),b=$('preview'),go=()=>view.run(nx?nx.dir:1,nx?kindOf(nx.tr):'regional');
+  let on=go();b.disabled=true;view.hold=!on; // an open bridge has to come down first
+  if(!on)b.textContent=view.busy?'Train passing…':'Bridge closing…';
+  const w=setInterval(()=>{
+    if(!on){on=go();if(on){view.hold=false;b.textContent='Preview arrival'}}
+    else if(!view.busy){clearInterval(w);b.disabled=false}
+  },200);
 };
 
 // ---------- map trains: glide along the real track between updates
