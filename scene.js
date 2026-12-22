@@ -309,7 +309,7 @@ class NianticScene {
   lead(dir) { let t = 0; const goal = dir > 0 ? 40 : -95; while (this.near(t) > goal) t += .02; return dir > 0 ? t : this.span() - t; }
   // dir: 1 toward Boston (right to left), -1 toward New York (left to right). kind: 'regional' | 'acela' | 'sle'
   run(dir, kind) {
-    if (this.busy || !this.sea) return false; // wait until the view is on screen
+    if (this.busy || !this.sea || (this.life && !this.life.down)) return false; // wait until the view is on screen and the bridge is down
     this.busy = true; this.dir = dir; this.kind = kind || 'regional';
     this.pic(this.maskSrc());
     const done = () => { this.busy = false; this.drawFar(null); };
